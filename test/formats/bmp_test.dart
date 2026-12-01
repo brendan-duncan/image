@@ -45,6 +45,38 @@ void main() {
         expect(() => decodeImage(notBmp), returnsNormally);
       });
 
+      test('encodes 24-bit RGB as BI_RGB with padded BGR rows', () {
+        final image = Image(width: 2, height: 2)
+          ..setPixelRgb(0, 0, 1, 2, 3)
+          ..setPixelRgb(1, 0, 4, 5, 6)
+          ..setPixelRgb(0, 1, 7, 8, 9)
+          ..setPixelRgb(1, 1, 10, 11, 12);
+        final bmp = encodeBmp(image);
+        final header = ByteData.sublistView(bmp);
+        expect(header.getUint16(28, Endian.little), 24);
+        expect(header.getUint32(30, Endian.little), 0); // BI_RGB
+        expect(bmp.sublist(54, 70), everyElement(0)); // V5 channel masks
+
+        // Each bottom-up row has two BGR triples and two padding bytes.
+        final offset = header.getUint32(10, Endian.little);
+        expect(header.getInt32(22, Endian.little), 2);
+        expect(header.getUint32(34, Endian.little), 16);
+        expect(bmp.length, offset + 16);
+        expect(bmp.sublist(offset, offset + 6), [9, 8, 7, 12, 11, 10]);
+        expect(bmp.sublist(offset + 8, offset + 14), [3, 2, 1, 6, 5, 4]);
+      });
+
+      test('encodes 32-bit RGBA with bitfields and alpha', () {
+        final image = Image(width: 1, height: 1, numChannels: 4)
+          ..setPixelRgba(0, 0, 12, 34, 56, 78);
+        final bmp = encodeBmp(image);
+        final header = ByteData.sublistView(bmp);
+        expect(header.getUint16(28, Endian.little), 32);
+        expect(header.getUint32(30, Endian.little), 3); // BI_BITFIELDS
+        expect(header.getUint32(66, Endian.little), 0xff000000); // alpha mask
+        testImageEquals(image, decodeBmp(bmp)!);
+      });
+
       test('uint1', () async {
         await (Command()
               ..createImage(width: 256, height: 256)
@@ -86,7 +118,11 @@ void main() {
         p.r = p.x * 60 + p.y;
       }
       final original = img.clone();
-      final back = decodeBmp(encodeBmp(img))!;
+      final bmp = encodeBmp(img);
+      final header = ByteData.sublistView(bmp);
+      expect(header.getUint16(28, Endian.little), 8);
+      expect(header.getUint32(30, Endian.little), 0); // BI_RGB
+      final back = decodeBmp(bmp)!;
       testImageEquals(img, original);
       for (final p in back) {
         final v = p.x * 60 + p.y;
