@@ -1515,7 +1515,7 @@ void main() {
           const pins = {
             'alpha': [1412, 0xe37a9292],
             'alpha_edge': [20516, 0x26652cc3],
-            'png_LA': [3666, 0x9abd251f],
+            'png_LA': [3666, 0xde7abd14],
           };
           for (final entry in pins.entries) {
             final image = decodePng(

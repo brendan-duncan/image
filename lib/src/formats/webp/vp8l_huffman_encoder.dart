@@ -126,7 +126,12 @@ List<int> buildHuffmanCodeLengths(
     var nextNode = syms.length;
 
     final pq = List<int>.generate(syms.length, (k) => k)
-      ..sort((x, y) => nodeFreq[x].compareTo(nodeFreq[y]));
+      ..sort((x, y) {
+        var order = nodeFreq[x].compareTo(nodeFreq[y]);
+        // Ensure deterministic result for an unstable sort.
+        if (order == 0) order = x.compareTo(y);
+        return order;
+      });
 
     while (pq.length > 1) {
       final x = pq.removeAt(0);
