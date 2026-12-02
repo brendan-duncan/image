@@ -92,8 +92,14 @@ class BmpEncoder extends Encoder {
       bpp = 16;
     }
 
+    // Only 16- and 32-bit BMPs use bitfields, in red, green, blue, alpha order.
+    final masks = switch (bpp) {
+      16 => const [0x0f00, 0x00f0, 0x000f, 0xf000],
+      32 => const [0x00ff0000, 0x0000ff00, 0x000000ff, 0xff000000],
+      _ => null,
+    };
     final compression =
-        bpp > 8 ? BmpCompression.bitfields : BmpCompression.none;
+        masks == null ? BmpCompression.none : BmpCompression.bitfields;
 
     final imageStride = image.rowStride;
     final fileStride = ((image.width * bpp + 31) ~/ 32) * 4;
@@ -133,16 +139,10 @@ class BmpEncoder extends Encoder {
       ..writeUint32(bpp == 8 ? 255 : 0); // importantColors
 
     if (bpp > 8) {
-      final blueMask = bpp == 16 ? 0xf : 0xff;
-      final greenMask = bpp == 16 ? 0xf0 : 0xff00;
-      final redMask = bpp == 16 ? 0xf00 : 0xff0000;
-      final alphaMask = bpp == 16 ? 0xf000 : 0xff000000;
-
+      for (final mask in masks ?? const [0, 0, 0, 0]) {
+        out.writeUint32(mask);
+      }
       out
-        ..writeUint32(redMask) // redMask
-        ..writeUint32(greenMask) // greenMask
-        ..writeUint32(blueMask) // blueMask
-        ..writeUint32(alphaMask) // alphaMask
         ..writeUint32(sRgb) // CSType
         ..writeUint32(0) // endpoints.red.x
         ..writeUint32(0) // endpoints.red.y
