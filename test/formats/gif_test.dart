@@ -7,6 +7,29 @@ import '../_test_util.dart';
 void main() {
   group('Format', () {
     group('gif', () {
+      test('encode non-uint8 images', () {
+        for (final format in [Format.uint16, Format.float32]) {
+          for (final numChannels in [1, 3, 4]) {
+            final src = Image(
+                width: 4, height: 4, numChannels: numChannels, format: format);
+            for (final p in src) {
+              // Solid color, so the quantized result is exact.
+              for (var c = 0; c < numChannels; ++c) {
+                p[c] = src.maxChannelValue * (c + 1) / (numChannels + 1);
+              }
+            }
+            final decoded = decodeGif(encodeGif(src))!;
+            expect(decoded.width, equals(4), reason: '$format $numChannels');
+            expect(decoded.height, equals(4), reason: '$format $numChannels');
+            final expected = src.convert(format: Format.uint8);
+            final a = decoded.getPixel(2, 2);
+            final e = expected.getPixel(2, 2);
+            expect((a.r - e.r).abs(), lessThanOrEqualTo(8),
+                reason: '$format $numChannels');
+          }
+        }
+      });
+
       test('bounce', () async {
         final g1 = await decodeGifFile('test/_data/gif/bounce.gif');
         expect(g1, isNotNull);
