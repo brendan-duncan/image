@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-import '../filter/dither_image.dart';
 import '../color/format.dart';
+import '../filter/dither_image.dart';
 import '../image/image.dart';
 import '../util/binary_quantizer.dart';
 import '../util/image_exception.dart';
@@ -58,7 +58,7 @@ class GifEncoder extends Encoder {
   void addFrame(Image image, {int? duration}) {
     // The quantizers and ditherer work with 8-bit channel values.
     if (!image.hasPalette && image.format != Format.uint8) {
-      image = image.convert(format: Format.uint8);
+      image = image.convert(format: Format.uint8, noAnimation: true);
     }
 
     if (output == null) {
