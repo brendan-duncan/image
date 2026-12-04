@@ -105,7 +105,7 @@ class BmpEncoder extends Encoder {
     final fileStride = ((image.width * bpp + 31) ~/ 32) * 4;
     final rowPaddingSize = fileStride - imageStride;
     final rowPadding =
-        rowPaddingSize > 0 ? List<int>.filled(rowPaddingSize, 0xff) : null;
+        rowPaddingSize > 0 ? List<int>.filled(rowPaddingSize, 0) : null;
 
     final implicitPaletteSize = bpp >= 1 && bpp <= 8 ? 1 << bpp : 0;
 

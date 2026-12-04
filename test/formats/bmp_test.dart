@@ -62,8 +62,8 @@ void main() {
         expect(header.getInt32(22, Endian.little), 2);
         expect(header.getUint32(34, Endian.little), 16);
         expect(bmp.length, offset + 16);
-        expect(bmp.sublist(offset, offset + 6), [9, 8, 7, 12, 11, 10]);
-        expect(bmp.sublist(offset + 8, offset + 14), [3, 2, 1, 6, 5, 4]);
+        expect(bmp.sublist(offset, offset + 8), [9, 8, 7, 12, 11, 10, 0, 0]);
+        expect(bmp.sublist(offset + 8, offset + 16), [3, 2, 1, 6, 5, 4, 0, 0]);
       });
 
       test('encodes 32-bit RGBA with bitfields and alpha', () {
