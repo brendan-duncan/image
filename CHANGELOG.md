@@ -10,6 +10,8 @@
 * Fix animation frames losing duration and palette in crop, trim, rotate, rectify and `copyExpandCanvas`, and palette frames after a first frame without one getting wrong colors.
 * Fix 1, 2 and 4 bit pixel iteration, `PixelUint16.index`, and `resize` with `backgroundColor` erasing the image.
 * Faster palette `convert`, linear and average resizing, and palette `copyCrop`.
+* Fix TIFF PackBits strips failing when the last strip is partial.
+* Decode TIFF YCbCr images with chroma subsampling, and convert 1x1 YCbCr to RGB.
 
 # 4.13.1
 
