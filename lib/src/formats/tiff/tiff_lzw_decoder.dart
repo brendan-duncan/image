@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import '../../util/image_exception.dart';
 import '../../util/input_buffer.dart';
 
 class LzwDecoder {
@@ -9,12 +8,14 @@ class LzwDecoder {
     final outLen = out.length;
     _outPointer = 0;
     _data = p.buffer as Uint8List;
-    _dataLength = _data.length;
+    _dataLength = p.end;
     _bytePointer = p.offset;
 
-    if (_data[0] == 0x00 && _data[1] == 0x01) {
-      throw ImageException('Invalid LZW Data');
-    }
+    // LZW written before libtiff 5 packs codes LSB first and widens them a
+    // code later; it starts with a clear code, which reads as 00 01 that way.
+    _compat = p.length >= 2 &&
+        _data[_bytePointer] == 0 &&
+        (_data[_bytePointer + 1] & 0x01) != 0;
 
     _initializeStringTable();
 
@@ -64,15 +65,20 @@ class LzwDecoder {
   }
 
   void _addString(int string, int newString) {
+    if (_tableIndex! > _lzMaxCode) {
+      return;
+    }
     _table[_tableIndex!] = newString;
     _prefix[_tableIndex!] = string;
     _tableIndex = _tableIndex! + 1;
 
-    if (_tableIndex == 511) {
+    // Compat codes widen once the table is full, others one entry early.
+    final next = _compat ? _tableIndex! : _tableIndex! + 1;
+    if (next == 512) {
       _bitsToGet = 10;
-    } else if (_tableIndex == 1023) {
+    } else if (next == 1024) {
       _bitsToGet = 11;
-    } else if (_tableIndex == 2047) {
+    } else if (next == 2048) {
       _bitsToGet = 12;
     }
   }
@@ -92,6 +98,20 @@ class LzwDecoder {
   int _getNextCode() {
     if (_bytePointer >= _dataLength) {
       return 257;
+    }
+
+    if (_compat) {
+      while (_nextBits < _bitsToGet) {
+        if (_bytePointer >= _dataLength) {
+          return 257;
+        }
+        _nextData |= _data[_bytePointer++] << _nextBits;
+        _nextBits += 8;
+      }
+      final code = _nextData & _andTable[_bitsToGet - 9];
+      _nextData >>= _bitsToGet;
+      _nextBits -= _bitsToGet;
+      return code;
     }
 
     while (_nextBits < _bitsToGet) {
@@ -124,6 +144,7 @@ class LzwDecoder {
   }
 
   int _bitsToGet = 9;
+  bool _compat = false;
   int _bytePointer = 0;
   //int _bitPointer = 0;
   int _nextData = 0;

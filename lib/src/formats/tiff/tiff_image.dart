@@ -1,4 +1,4 @@
-import 'dart:math' show min;
+import 'dart:math' show max, min;
 import 'dart:typed_data';
 
 import '../../color/format.dart';
@@ -341,6 +341,18 @@ class TiffImage {
       }
     }
 
+    if (compression == TiffCompression.oldJpeg) {
+      final stream = _oldJpegStream(p);
+      if (stream != null) {
+        final jpeg = JpegDecoder(maxPixels: width * height).decode(stream);
+        if (jpeg != null) {
+          _jpegToImage(jpeg, image, 0, 0, min(width, jpeg.width),
+              min(height, jpeg.height));
+        }
+        return image;
+      }
+    }
+
     for (var tileY = 0, ti = 0; tileY < tilesY; ++tileY) {
       for (var tileX = 0; tileX < tilesX; ++tileX, ++ti) {
         _decodeTile(p, image, tileX, tileY);
@@ -348,6 +360,108 @@ class TiffImage {
     }
 
     return image;
+  }
+
+  // Old-style JPEG (TIFF Technical Note #2) can keep the JPEG header at
+  // JPEGInterchangeFormat and split one scan across the strips, the first
+  // strip starting with the SOS marker. Joins them into one JPEG stream, with
+  // a restart marker between strips as libtiff does. Returns null when the
+  // file isn't laid out that way.
+  Uint8List? _oldJpegStream(InputBuffer p) {
+    final headerOffset = _readTag(exifTagNameToID['JPEGInterchangeFormat']!);
+    final headerLength =
+        _readTag(exifTagNameToID['JPEGInterchangeFormatLength']!);
+    final offsets = tileOffsets;
+    final counts = tileByteCounts;
+    final bytes = p.buffer;
+    if (tiled ||
+        headerOffset <= 0 ||
+        headerLength < 4 ||
+        headerOffset + headerLength > bytes.length ||
+        offsets == null ||
+        counts == null ||
+        offsets.isEmpty ||
+        counts.length < offsets.length) {
+      return null;
+    }
+
+    final headerEnd = headerOffset + headerLength;
+    if (bytes[headerOffset] != 0xff || bytes[headerOffset + 1] != 0xd8) {
+      return null;
+    }
+
+    // Walk the header's segments for the sampling factors and any DRI.
+    var pos = headerOffset + 2;
+    var hMax = 1;
+    var vMax = 1;
+    var hasDri = false;
+    while (pos + 4 <= headerEnd && bytes[pos] == 0xff) {
+      final marker = bytes[pos + 1];
+      if (marker == 0xd9) {
+        break;
+      }
+      if (marker == 0xda) {
+        // The header holds a whole JPEG.
+        return Uint8List.fromList(bytes.sublist(headerOffset, headerEnd));
+      }
+      final length = (bytes[pos + 2] << 8) | bytes[pos + 3];
+      if (length < 2 || pos + 2 + length > headerEnd) {
+        return null;
+      }
+      if (marker == 0xdd) {
+        hasDri = true;
+      } else if (marker >= 0xc0 && marker <= 0xc2 && length >= 8) {
+        final numComponents = bytes[pos + 9];
+        for (var i = 0; i < numComponents; ++i) {
+          final c = pos + 10 + i * 3;
+          if (c + 2 >= pos + 2 + length) {
+            break;
+          }
+          hMax = max(hMax, bytes[c + 1] >> 4);
+          vMax = max(vMax, bytes[c + 1] & 0xf);
+        }
+      }
+      pos += 2 + length;
+    }
+
+    final numStrips = offsets.length;
+    for (var i = 0; i < numStrips; ++i) {
+      if (offsets[i] + counts[i] > bytes.length || counts[i] < 2) {
+        return null;
+      }
+    }
+    if (bytes[offsets[0]] != 0xff || bytes[offsets[0] + 1] != 0xda) {
+      return null;
+    }
+
+    // Each strip is coded on its own, so the scan restarts between strips.
+    var restartInterval = 0;
+    if (numStrips > 1 && !hasDri) {
+      final mcuWidth = 8 * hMax;
+      final mcuHeight = 8 * vMax;
+      if (tileHeight % mcuHeight != 0) {
+        return null;
+      }
+      restartInterval =
+          ((width + mcuWidth - 1) ~/ mcuWidth) * (tileHeight ~/ mcuHeight);
+      if (restartInterval == 0 || restartInterval > 0xffff) {
+        return null;
+      }
+    }
+
+    final out = BytesBuilder(copy: false)
+      ..add(bytes.sublist(headerOffset, pos));
+    if (restartInterval != 0) {
+      out.add([0xff, 0xdd, 0, 4, restartInterval >> 8, restartInterval & 0xff]);
+    }
+    for (var i = 0; i < numStrips; ++i) {
+      if (i > 0 && restartInterval != 0) {
+        out.add([0xff, 0xd0 + ((i - 1) & 7)]);
+      }
+      out.add(bytes.sublist(offsets[i], offsets[i] + counts[i]));
+    }
+    out.add([0xff, 0xd9]);
+    return out.takeBytes();
   }
 
   bool hasTag(int tag) => tags.containsKey(tag);
