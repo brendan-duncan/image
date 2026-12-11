@@ -1,3 +1,4 @@
+import 'dart:math' show min;
 import 'dart:typed_data';
 
 import '../../color/format.dart';
@@ -31,6 +32,9 @@ class TiffImage {
   int predictor = 1;
   late int chromaSubH;
   late int chromaSubV;
+  // YCbCr to RGB conversion: ReferenceBlackWhite and luma coefficients.
+  final _yCbCrRef = <double>[0, 255, 128, 255, 128, 255];
+  final _yCbCrLuma = <double>[0.299, 0.587, 0.114];
   bool tiled = false;
   int tileWidth = 0;
   int tileHeight = 0;
@@ -225,24 +229,40 @@ class TiffImage {
         }
         break;
       case TiffPhotometricType.yCbCr:
-        if (compression == TiffCompression.jpeg &&
+        if ((compression == TiffCompression.jpeg ||
+                compression == TiffCompression.oldJpeg) &&
             bitsPerSample == 8 &&
             samplesPerPixel == 3) {
+          // The JPEG decoder converts to RGB.
           imageType = TiffImageType.rgb;
         } else {
-          if (hasTag(exifTagNameToID['YCbCrSubSampling']!)) {
-            final v = tags[exifTagNameToID['YCbCrSubSampling']!]!.read()!;
-            chromaSubH = v.toInt();
-            chromaSubV = v.toInt(1);
-          } else {
-            chromaSubH = 2;
-            chromaSubV = 2;
+          chromaSubH = 2;
+          chromaSubV = 2;
+          final subTag = tags[exifTagNameToID['YCbCrSubSampling']!]?.read();
+          if (subTag != null && subTag.length >= 2) {
+            chromaSubH = subTag.toInt();
+            chromaSubV = subTag.toInt(1);
+          }
+          final refTag = tags[exifTagNameToID['ReferenceBlackWhite']!]?.read();
+          if (refTag != null && refTag.length >= 6) {
+            for (var i = 0; i < 6; ++i) {
+              _yCbCrRef[i] = refTag.toDouble(i);
+            }
+          }
+          final lumaTag = tags[exifTagNameToID['YCbCrCoefficients']!]?.read();
+          if (lumaTag != null && lumaTag.length >= 3) {
+            for (var i = 0; i < 3; ++i) {
+              _yCbCrLuma[i] = lumaTag.toDouble(i);
+            }
           }
 
-          if (chromaSubH * chromaSubV == 1) {
-            imageType = TiffImageType.generic;
-          } else if (bitsPerSample == 8 && samplesPerPixel == 3) {
+          final validSub =
+              (chromaSubH == 1 || chromaSubH == 2 || chromaSubH == 4) &&
+                  (chromaSubV == 1 || chromaSubV == 2 || chromaSubV == 4);
+          if (bitsPerSample == 8 && samplesPerPixel == 3 && validSub) {
             imageType = TiffImageType.yCbCrSub;
+          } else if (chromaSubH * chromaSubV == 1) {
+            imageType = TiffImageType.generic;
           }
         }
         break;
@@ -339,6 +359,10 @@ class TiffImage {
       _decodeBilevelTile(p, image, tileX, tileY);
       return;
     }
+    if (imageType == TiffImageType.yCbCrSub) {
+      _decodeYCbCrSubTile(p, image, tileX, tileY);
+      return;
+    }
 
     final tileIndex = tileY * tilesX + tileX;
     p.offset = tileOffsets![tileIndex];
@@ -347,12 +371,9 @@ class TiffImage {
     final outY = tileY * tileHeight;
 
     final byteCount = tileByteCounts![tileIndex];
-    var bytesInThisTile = tileWidth * tileHeight * samplesPerPixel;
-    if (bitsPerSample == 16) {
-      bytesInThisTile *= 2;
-    } else if (bitsPerSample == 32) {
-      bytesInThisTile *= 4;
-    }
+    final rows = _rowsInTile(outY);
+    final sampleBytes = (bitsPerSample + 7) >> 3;
+    final bytesInThisTile = tileWidth * rows * samplesPerPixel * sampleBytes;
 
     InputBuffer byteData;
     if (bitsPerSample == 8 ||
@@ -373,7 +394,7 @@ class TiffImage {
         // Horizontal Differencing Predictor
         if (predictor == 2) {
           int count;
-          for (var j = 0; j < tileHeight; j++) {
+          for (var j = 0; j < rows; j++) {
             count = samplesPerPixel * (j * tileWidth + 1);
             final len = tileWidth * samplesPerPixel;
             for (var i = samplesPerPixel; i < len; i++) {
@@ -384,13 +405,12 @@ class TiffImage {
         }
       } else if (compression == TiffCompression.packBits) {
         byteData = InputBuffer(Uint8List(bytesInThisTile));
-        _decodePackBits(p, bytesInThisTile, byteData.buffer);
+        _decodePackBits(InputBuffer.from(p, length: byteCount), bytesInThisTile,
+            byteData.buffer);
       } else if (compression == TiffCompression.deflate ||
           compression == TiffCompression.zip) {
         final data = p.toList(0, byteCount);
-        final sampleBytes = bitsPerSample < 8 ? 1 : (bitsPerSample + 7) >> 3;
-        final maxBytes = tileWidth * tileHeight * samplesPerPixel * sampleBytes;
-        byteData = InputBuffer(inflate(data, maxBytes));
+        byteData = InputBuffer(inflate(data, bytesInThisTile));
       } else if (compression == TiffCompression.oldJpeg ||
           compression == TiffCompression.jpeg) {
         final data = p.toList(0, byteCount);
@@ -725,7 +745,8 @@ class TiffImage {
         bytesInThisTile = (tileWidth ~/ 8 + 1) * tileHeight;
       }
       byteData = InputBuffer(Uint8List(tileWidth * tileHeight));
-      _decodePackBits(p, bytesInThisTile, byteData.buffer);
+      _decodePackBits(InputBuffer.from(p, length: byteCount), bytesInThisTile,
+          byteData.buffer);
     } else if (compression == TiffCompression.lzw) {
       byteData = InputBuffer(Uint8List(tileWidth * tileHeight));
 
@@ -793,28 +814,125 @@ class TiffImage {
     }
   }
 
-  // Uncompress packBits compressed image data.
+  // The number of rows stored in the tile or strip starting at row [outY].
+  // Tiles are always full size, but the last strip holds only the rows left.
+  int _rowsInTile(int outY) =>
+      tiled ? tileHeight : min(tileHeight, height - outY);
+
+  // Decode a tile or strip of 8-bit YCbCr data, stored as data units of
+  // chromaSubH x chromaSubV luma samples followed by one Cb and one Cr.
+  void _decodeYCbCrSubTile(InputBuffer p, Image image, int tileX, int tileY) {
+    final tileIndex = tileY * tilesX + tileX;
+    p.offset = tileOffsets![tileIndex];
+    final src = InputBuffer.from(p, length: tileByteCounts![tileIndex]);
+
+    final outX = tileX * tileWidth;
+    final outY = tileY * tileHeight;
+    final subH = chromaSubH;
+    final subV = chromaSubV;
+    final blocksX = (tileWidth + subH - 1) ~/ subH;
+    final blocksY = (_rowsInTile(outY) + subV - 1) ~/ subV;
+    final unitSize = subH * subV + 2;
+    final size = blocksX * blocksY * unitSize;
+
+    List<int> data;
+    if (compression == TiffCompression.none) {
+      data = src.toUint8List(0, min(size, src.length));
+    } else if (compression == TiffCompression.lzw) {
+      data = Uint8List(size);
+      try {
+        LzwDecoder().decode(src, data);
+      } catch (_) {}
+    } else if (compression == TiffCompression.packBits) {
+      data = Uint8List(size);
+      _decodePackBits(src, size, data);
+    } else if (compression == TiffCompression.deflate ||
+        compression == TiffCompression.zip) {
+      data = inflate(src.toUint8List(), size);
+    } else {
+      throw ImageException('Unsupported Compression Type: $compression');
+    }
+
+    // ReferenceBlackWhite maps the stored codes to Y in [0, 255] and
+    // Cb, Cr in [-127, 127]; the luma coefficients give the RGB weights.
+    final ref = _yCbCrRef;
+    final yBlack = ref[0];
+    final cbBlack = ref[2];
+    final crBlack = ref[4];
+    final yRange = ref[1] - ref[0];
+    final cbRange = ref[3] - ref[2];
+    final crRange = ref[5] - ref[4];
+    final yScale = 255 / (yRange != 0 ? yRange : 1);
+    final cbScale = 127 / (cbRange != 0 ? cbRange : 1);
+    final crScale = 127 / (crRange != 0 ? crRange : 1);
+    final lumaRed = _yCbCrLuma[0];
+    final lumaGreen = _yCbCrLuma[1];
+    final lumaBlue = _yCbCrLuma[2];
+    final crToR = 2 - 2 * lumaRed;
+    final cbToB = 2 - 2 * lumaBlue;
+    final cbToG = lumaBlue * cbToB / lumaGreen;
+    final crToG = lumaRed * crToR / lumaGreen;
+
+    final dataSize = data.length;
+    var di = 0;
+    for (var by = 0; by < blocksY; ++by) {
+      for (var bx = 0; bx < blocksX; ++bx, di += unitSize) {
+        if (di + unitSize > dataSize) {
+          return;
+        }
+        final cb = (data[di + unitSize - 2] - cbBlack) * cbScale;
+        final cr = (data[di + unitSize - 1] - crBlack) * crScale;
+        final dr = crToR * cr;
+        final dg = cbToG * cb + crToG * cr;
+        final db = cbToB * cb;
+        for (var j = 0, yi = di; j < subV; ++j) {
+          final py = outY + by * subV + j;
+          for (var i = 0; i < subH; ++i, ++yi) {
+            final px = outX + bx * subH + i;
+            if (px >= width || py >= height) {
+              continue;
+            }
+            final lum = (data[yi] - yBlack) * yScale;
+            image.setPixelRgb(
+                px,
+                py,
+                (lum + dr).round().clamp(0, 255),
+                (lum - dg).round().clamp(0, 255),
+                (lum + db).round().clamp(0, 255));
+          }
+        }
+      }
+    }
+  }
+
+  // Uncompress PackBits data into [dst], until [arraySize] bytes are written
+  // or [data] runs out.
   void _decodePackBits(InputBuffer data, int arraySize, List<int> dst) {
+    final srcSize = data.length;
+    final dstSize = min(arraySize, dst.length);
     var srcCount = 0;
     var dstCount = 0;
 
-    while (dstCount < arraySize) {
+    while (dstCount < dstSize && srcCount < srcSize) {
       final b = uint8ToInt8(data[srcCount++]);
-      if (b >= 0 && b <= 127) {
-        // literal run packet
-        for (var i = 0; i < (b + 1); ++i) {
+      if (b >= 0) {
+        // Literal run of b + 1 bytes.
+        final n = min(b + 1, min(dstSize - dstCount, srcSize - srcCount));
+        for (var i = 0; i < n; ++i) {
           dst[dstCount++] = data[srcCount++];
         }
-      } else if (b <= -1 && b >= -127) {
-        // 2 byte encoded run packet
+      } else if (b != -128) {
+        // The next byte repeated -b + 1 times.
+        if (srcCount >= srcSize) {
+          break;
+        }
         final repeat = data[srcCount++];
-        for (var i = 0; i < (-b + 1); ++i) {
+        final n = min(-b + 1, dstSize - dstCount);
+        for (var i = 0; i < n; ++i) {
           dst[dstCount++] = repeat;
         }
-      } else {
-        // no-op packet. Do nothing
-        srcCount++;
       }
+      // -128 is a no-op.
     }
   }
 

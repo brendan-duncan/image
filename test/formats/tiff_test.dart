@@ -164,6 +164,13 @@ void main() {
               )!;
               expectImagesClose(refImage, image, tolerance: ref.$2);
             }
+            final pngRef = _pngRef[name];
+            if (pngRef != null) {
+              final refImage = decodePng(
+                File('test/_data/tiff/${pngRef.$1}').readAsBytesSync(),
+              )!;
+              expectImagesClose(refImage, image, tolerance: pngRef.$2);
+            }
             if (name == 'cmyk.tif') {
               // Converted from CMYK without a color profile, so only roughly
               // equal to the RGB version of the same picture.
@@ -246,6 +253,18 @@ const _sameAs = {
   'dtm64float.tif': ('dtm32float.tif', 0),
   'dtm_test.tif': ('dtm32float.tif', 0),
   'float16.tif': ('float32.tif', 0.001),
+};
+
+// Files with a PNG of the picture libtiff decodes from them, and the
+// per-channel tolerance (libtiff converts YCbCr to RGB in fixed point).
+// The partial last strip and the PackBits no-op are covered by
+// packbits_partial_strip.tif.
+const _pngRef = {
+  'packbits_partial_strip.tif': ('packbits_partial_strip.png', 0),
+  'ycbcr_420_raw.tif': ('ycbcr_420.png', 3),
+  'ycbcr_420_packbits.tif': ('ycbcr_420.png', 3),
+  'ycbcr_422_packbits.tif': ('ycbcr_422.png', 3),
+  'ycbcr_444_packbits.tif': ('ycbcr_444.png', 3),
 };
 
 // Note: TiffEncoder copies the source's TileOffsets and TileByteCounts tags
