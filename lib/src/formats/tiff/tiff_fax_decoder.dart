@@ -25,8 +25,10 @@ class TiffFaxDecoder {
   int? oneD;
 
   TiffFaxDecoder(this.fillOrder, this.width, this.height) {
-    prevChangingElements = List<int?>.filled(width, null);
-    currChangingElements = List<int?>.filled(width, null);
+    // A line can change color at every pixel, and a closing entry follows
+    // the last change.
+    prevChangingElements = List<int?>.filled(width + 2, null);
+    currChangingElements = List<int?>.filled(width + 2, null);
   }
 
   // One-dimensional decoding methods

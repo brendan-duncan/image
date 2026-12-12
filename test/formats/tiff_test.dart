@@ -265,6 +265,13 @@ const _pngRef = {
   'ycbcr_420_packbits.tif': ('ycbcr_420.png', 3),
   'ycbcr_422_packbits.tif': ('ycbcr_422.png', 3),
   'ycbcr_444_packbits.tif': ('ycbcr_444.png', 3),
+  // From the libtiff test images (test/images): old-style JPEG with one scan
+  // split across strips, LZW from before libtiff 5, and a Group 3 line that
+  // changes color at every pixel. libjpeg rounds the old-style JPEG a
+  // little differently.
+  'ojpeg_multi_strip.tif': ('ojpeg_multi_strip.png', 4),
+  'lzw_compat.tif': ('lzw_compat.png', 0),
+  'ccitt_t4_1d_alternating.tif': ('ccitt_t4_1d_alternating.png', 0),
 };
 
 // Note: TiffEncoder copies the source's TileOffsets and TileByteCounts tags
