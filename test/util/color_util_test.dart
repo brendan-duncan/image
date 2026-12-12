@@ -34,6 +34,22 @@ void main() {
           expect(lab[2].abs(), lessThan(0.001), reason: 'b* for gray $v');
         }
       });
+
+      // A hue of exactly 360 (and its multiples) is equivalent to a hue of 0,
+      // so hsvToRgb should return the same color. Previously the `while (h >
+      // 360)` normalization left 360 unchanged, producing i == 6 which fell
+      // through to the i == 5 branch and returned the wrong color (magenta
+      // instead of red).
+      test('hsvToRgb wraps hue at 360 degrees', () {
+        final red = <num>[0, 0, 0];
+        hsvToRgb(0, 1, 1, red);
+
+        for (final h in [360, 720, 1080]) {
+          final rgb = <num>[0, 0, 0];
+          hsvToRgb(h, 1, 1, rgb);
+          expect(rgb, equals(red), reason: 'hue $h should equal hue 0');
+        }
+      });
     });
   });
 }

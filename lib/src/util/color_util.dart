@@ -261,7 +261,7 @@ void hsvToRgb(num h, num s, num v, List<num> rgb) {
   while (h < 0) {
     h += 360;
   }
-  while (h > 360) {
+  while (h >= 360) {
     h -= 360;
   }
 
