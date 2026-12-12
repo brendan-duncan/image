@@ -50,6 +50,34 @@ void main() {
           expect(rgb, equals(red), reason: 'hue $h should equal hue 0');
         }
       });
+
+      test('hsvToRgb handles negative, huge and non-finite hues', () {
+        final red = <num>[0, 0, 0];
+        hsvToRgb(0, 1, 1, red);
+        final green = <num>[0, 0, 0];
+        hsvToRgb(120, 1, 1, green);
+
+        final rgb = <num>[0, 0, 0];
+        hsvToRgb(-240, 1, 1, rgb);
+        expect(rgb, equals(green));
+        hsvToRgb(-1e-20, 1, 1, rgb);
+        expect(rgb, equals(red));
+        hsvToRgb(3.6e8 + 120, 1, 1, rgb);
+        expect(rgb, equals(green));
+
+        for (final h in [
+          1e20,
+          -1e20,
+          double.infinity,
+          double.negativeInfinity,
+          double.nan
+        ]) {
+          hsvToRgb(h, 1, 1, rgb);
+          expect(rgb.every((c) => c >= 0 && c <= 1), isTrue, reason: 'hue $h');
+        }
+        hsvToRgb(double.nan, 1, 1, rgb);
+        expect(rgb, equals(red));
+      });
     });
   });
 }

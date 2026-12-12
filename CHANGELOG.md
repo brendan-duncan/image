@@ -13,6 +13,7 @@
 * Fix TIFF PackBits strips failing when the last strip is partial.
 * Decode TIFF YCbCr images with chroma subsampling, and convert 1x1 YCbCr to RGB.
 * Decode TIFF old-style JPEG with one scan split across strips, and LZW from before libtiff 5.
+* `hsvToRgb` and `adjustColor` hue no longer hang on huge or infinite hues, or throw on NaN.
 * Fix TIFF Group 3 and 4 fax lines that change color at every pixel.
 
 # 4.13.1

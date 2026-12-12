@@ -258,11 +258,14 @@ void hsvToRgb(num h, num s, num v, List<num> rgb) {
     return;
   }
 
-  while (h < 0) {
-    h += 360;
+  // Wrap the hue into [0, 360). A non-finite hue has no meaningful angle, so
+  // treat it as 0. A tiny negative hue can round up to exactly 360.
+  if (!h.isFinite) {
+    h = 0;
   }
-  while (h >= 360) {
-    h -= 360;
+  h %= 360;
+  if (h >= 360) {
+    h = 0;
   }
 
   h /= 60.0;
