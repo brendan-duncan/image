@@ -80,8 +80,15 @@ class TiffEncoder extends Encoder {
       ifd0['ExtraSamples'] = 2;
     }
     ifd0['StripByteCounts'] = image.lengthInBytes;
+    var pixels = image.toUint8List();
+    if (pixels.length <= 4) {
+      // Values of up to 4 bytes are stored inline in the IFD entry, but
+      // StripOffsets must hold an offset to the data. Pad so it is written as
+      // out-of-line data; StripByteCounts keeps the real length.
+      pixels = Uint8List(5)..setRange(0, pixels.length, pixels);
+    }
     // The pixel data is written straight from the image, without a copy.
-    ifd0['StripOffsets'] = IfdValueUndefined.view(image.toUint8List());
+    ifd0['StripOffsets'] = IfdValueUndefined.view(pixels);
 
     if (image.hasPalette) {
       final p = image.palette!;
