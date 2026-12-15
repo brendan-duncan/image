@@ -540,6 +540,61 @@ void main() {
         ..createSync(recursive: true)
         ..writeAsBytesSync(encodeGif(i0));
     });
+
+    // Color mode on a 16 bit image should give the same result as on the
+    // 8 bit image, scaled to the 16 bit range.
+    for (final (name, filter) in [
+      (
+        'histogramEqualization',
+        (Image i) =>
+            histogramEqualization(i, mode: HistogramEqualizeMode.color),
+      ),
+      (
+        'histogramStretch',
+        (Image i) => histogramStretch(i, mode: HistogramEqualizeMode.color),
+      ),
+    ]) {
+      test('$name Color uint16', () {
+        final bytes = File('test/_data/png/buck_24.png').readAsBytesSync();
+        final i8 = decodePng(bytes)!;
+        final i16 = i8.convert(format: Format.uint16);
+
+        final o8 = filter(i8);
+        final o16 = filter(i16);
+
+        expect(o16.format, equals(Format.uint16));
+        // The 16 bit histogram has finer bins than the 8 bit one, so the
+        // results are close rather than equal.
+        num total = 0;
+        var count = 0;
+        for (final p in o16) {
+          final e = o8.getPixel(p.x, p.y);
+          for (final d in [p.r - e.r * 257, p.g - e.g * 257, p.b - e.b * 257]) {
+            expect(d.abs(), lessThanOrEqualTo(5 * 257),
+                reason: 'at ${p.x},${p.y}: $p, 8 bit: $e');
+            total += d.abs();
+            count++;
+          }
+        }
+        expect(total / count, lessThan(257));
+      });
+
+      test('$name Color uint4', () {
+        final i4 = Image(width: 16, height: 1, format: Format.uint4);
+        for (final p in i4) {
+          p.setRgb(p.x, p.x ~/ 2, 0);
+        }
+
+        final out = filter(i4);
+
+        // The lightness is spread over the full range instead of every pixel
+        // becoming the maximum value.
+        final reds = {for (final p in out) p.r};
+        expect(reds, contains(0));
+        expect(reds, contains(15));
+        expect(reds.length, greaterThan(8));
+      });
+    }
   });
 }
 
