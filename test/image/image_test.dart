@@ -366,6 +366,25 @@ void main() {
           [13, 23, 33, 25, 35, 45, 0, 0, 0]);
     });
 
+    for (final format in [Format.uint1, Format.uint2, Format.uint4]) {
+      test('convert scales ${format.name} samples to the full uint8 range', () {
+        final source =
+            Image(width: 16, height: 1, format: format, numChannels: 1);
+        final top = source.maxChannelValue.toInt();
+        for (final pixel in source) {
+          pixel.r = pixel.x % (top + 1);
+        }
+        final expected = [for (final pixel in source) pixel.r * 255 ~/ top];
+
+        for (final channels in [1, 3, 4]) {
+          final converted =
+              source.convert(format: Format.uint8, numChannels: channels);
+          expect([for (final pixel in converted) pixel.r], expected,
+              reason: '$channels channels');
+        }
+      });
+    }
+
     for (final name in [
       'gif/animated.gif',
       'gif/anim_palette.gif',
