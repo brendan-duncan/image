@@ -205,6 +205,10 @@ class PnmDecoder extends Decoder {
 
   int _readValue(PnmFormat format, int maxValue) {
     if (format == PnmFormat.pgm5 || format == PnmFormat.ppm6) {
+      // Samples are 2 bytes, most significant first, when maxval > 255.
+      if (maxValue > 255) {
+        return (input!.readByte() << 8) | input!.readByte();
+      }
       return input!.readByte();
     }
     return _parseNextInt();
