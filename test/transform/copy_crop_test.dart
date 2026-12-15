@@ -169,6 +169,64 @@ void main() {
       });
     }
 
+    for (final (format, colors) in [
+      (Format.uint1, 2),
+      (Format.uint2, 4),
+      (Format.uint4, 16),
+    ]) {
+      test('copyCrop keeps the indexes of a ${format.name} palette image', () {
+        // Red differs from the index, so a crop that writes the color into
+        // the index changes it
+        final palette = PaletteUint8(colors, 3);
+        for (var index = 0; index < colors; index++) {
+          palette.setRgb(index, colors - 1 - index, 0, 0);
+        }
+        final source =
+            Image(width: 20, height: 3, format: format, palette: palette);
+        for (final pixel in source) {
+          pixel.index = (pixel.x + pixel.y) % colors;
+        }
+
+        final cropped = copyCrop(source, x: 3, y: 1, width: 13, height: 2);
+
+        expect([
+          for (final pixel in cropped) pixel.index
+        ], [
+          for (final pixel in cropped)
+            source.getPixelIndex(pixel.x + 3, pixel.y + 1),
+        ]);
+      });
+    }
+
+    test('copyCrop of a 1 bit image with a one color palette', () {
+      // Issue #673
+      final palette = PaletteUint8(1, 3)..setRgb(0, 255, 255, 0);
+      final source =
+          Image(width: 16, height: 4, format: Format.uint1, palette: palette);
+
+      final cropped = copyCrop(source, x: 3, y: 1, width: 10, height: 2);
+
+      expectSolidColor(cropped, ColorRgb8(255, 255, 0));
+    });
+
+    for (final name in [
+      'png/basn3p01.png',
+      'png/basn3p02.png',
+      'png/basn3p04.png',
+      'png/tm3n3p02.png',
+      'png/tbbn0g04.png',
+    ]) {
+      test('copyCrop keeps the pixels of low bit depth palette image $name',
+          () {
+        final source = decodeTestImage(name);
+        expect(source.hasPalette, isTrue);
+
+        final cropped = copyCrop(source, x: 3, y: 5, width: 20, height: 17);
+
+        expect(differingPixels(cropped, source, offsetX: 3, offsetY: 5), 0);
+      });
+    }
+
     test('copyCrop keeps durations of gif/lighthouse.gif after encodeGif', () {
       final animation = decodeTestImage('gif/lighthouse.gif');
       final cropped = copyCrop(animation, x: 20, y: 10, width: 60, height: 40);

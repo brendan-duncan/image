@@ -516,6 +516,27 @@ void main() {
       });
     }
 
+    for (final format in [
+      Format.uint1,
+      Format.uint2,
+      Format.uint4,
+      Format.uint8,
+      Format.uint16,
+    ]) {
+      test('set copies the index of a ${format.name} palette pixel', () {
+        final palette = PaletteUint8(2, 3)
+          ..setRgb(0, 255, 0, 0)
+          ..setRgb(1, 0, 0, 0);
+        final image =
+            Image(width: 2, height: 1, format: format, palette: palette)
+              ..setPixelIndex(1, 0, 1);
+
+        image.getPixel(0, 0).set(image.getPixel(1, 0));
+
+        expect(image.getPixelIndex(0, 0), 1);
+      });
+    }
+
     test('float cubic with mixed alpha keeps colors near the taps', () {
       // Mostly transparent with faint pixels: the cubic's negative lobes can
       // leave the blended alpha just above 0, and dividing by it reached
