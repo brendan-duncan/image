@@ -94,11 +94,11 @@ num convertFormatValue(num value, Format from, Format to) {
         case Format.uint32:
           return value * 1431655765;
         case Format.int8:
-          return value * 42;
+          return value * 42 + ((value as int) >> 1);
         case Format.int16:
-          return value * 10922;
+          return value * 10922 + ((value as int) >> 1);
         case Format.int32:
-          return value * 715827882;
+          return value * 715827882 + ((value as int) >> 1);
         case Format.float16:
         case Format.float32:
         case Format.float64:
@@ -119,11 +119,11 @@ num convertFormatValue(num value, Format from, Format to) {
         case Format.uint32:
           return value * 286331153;
         case Format.int8:
-          return value * 8;
+          return value * 8 + ((value as int) >> 1);
         case Format.int16:
-          return value * 2184;
+          return value * 2184 + ((value as int) >> 1);
         case Format.int32:
-          return value * 143165576;
+          return value * 143165576 + ((value as int) >> 1);
         case Format.float16:
         case Format.float32:
         case Format.float64:
@@ -146,9 +146,9 @@ num convertFormatValue(num value, Format from, Format to) {
         case Format.int8:
           return (value as int) >> 1;
         case Format.int16:
-          return value * 128;
+          return value * 128 + ((value as int) >> 1);
         case Format.int32:
-          return value * 8421504;
+          return value * 8421504 + ((value as int) >> 1);
         case Format.float16:
         case Format.float32:
         case Format.float64:
@@ -167,13 +167,13 @@ num convertFormatValue(num value, Format from, Format to) {
         case Format.uint16:
           return value;
         case Format.uint32:
-          return (value as int) << 8;
+          return value * 65537;
         case Format.int8:
           return (value as int) >> 9;
         case Format.int16:
           return (value as int) >> 1;
         case Format.int32:
-          return value * 524296;
+          return value * 32768 + ((value as int) >> 1);
         case Format.float16:
         case Format.float32:
         case Format.float64:
@@ -207,57 +207,61 @@ num convertFormatValue(num value, Format from, Format to) {
     case Format.int8:
       switch (to) {
         case Format.uint1:
-          return value == 0 ? 0 : 1;
+          return value <= 0 ? 0 : 1;
         case Format.uint2:
           return value <= 0 ? 0 : (value as int) >> 5;
         case Format.uint4:
           return value <= 0 ? 0 : (value as int) >> 3;
         case Format.uint8:
-          return value <= 0 ? 0 : (value as int) << 1;
+          return value <= 0 ? 0 : value * 2 + ((value as int) >> 6);
         case Format.uint16:
-          return value <= 0 ? 0 : (value as int) * 516;
+          return value <= 0 ? 0 : value * 516 + ((value as int) >> 5);
         case Format.uint32:
-          return value <= 0 ? 0 : (value as int) * 33818640;
+          return value <= 0 ? 0 : value * 33818640 + ((value as int) >> 3);
         case Format.int8:
           return value;
         case Format.int16:
-          return value * 258;
+          return value < 0 ? value * 256 : value * 258 + ((value as int) >> 6);
         case Format.int32:
-          return value * 16909320;
+          return value < 0
+              ? value * 16777216
+              : value * 16909320 + ((value as int) >> 4);
         case Format.float16:
         case Format.float32:
         case Format.float64:
-          return value / 127;
+          return value < 0 ? value / 128 : value / 127;
       }
     case Format.int16:
       switch (to) {
         case Format.uint1:
-          return value == 0 ? 0 : 1;
+          return value <= 0 ? 0 : 1;
         case Format.uint2:
-          return value <= 0 ? 0 : (value as int) >> 15;
+          return value <= 0 ? 0 : (value as int) >> 13;
         case Format.uint4:
           return value <= 0 ? 0 : (value as int) >> 11;
         case Format.uint8:
           return value <= 0 ? 0 : (value as int) >> 7;
         case Format.uint16:
-          return value <= 0 ? 0 : (value as int) << 1;
+          return value <= 0 ? 0 : value * 2 + ((value as int) >> 14);
         case Format.uint32:
-          return value <= 0 ? 0 : (value as int) * 131076;
+          return value <= 0 ? 0 : value * 131076 + ((value as int) >> 13);
         case Format.int8:
           return (value as int) >> 8;
         case Format.int16:
           return value;
         case Format.int32:
-          return (value as int) * 65538;
+          return value < 0
+              ? value * 65536
+              : value * 65538 + ((value as int) >> 14);
         case Format.float16:
         case Format.float32:
         case Format.float64:
-          return value / 0x7fff;
+          return value < 0 ? value / 0x8000 : value / 0x7fff;
       }
     case Format.int32:
       switch (to) {
         case Format.uint1:
-          return value == 0 ? 0 : 1;
+          return value <= 0 ? 0 : 1;
         case Format.uint2:
           return value <= 0 ? 0 : (value as int) >> 29;
         case Format.uint4:
@@ -265,9 +269,9 @@ num convertFormatValue(num value, Format from, Format to) {
         case Format.uint8:
           return value <= 0 ? 0 : (value as int) >> 23;
         case Format.uint16:
-          return value <= 0 ? 0 : (value as int) >> 16;
+          return value <= 0 ? 0 : (value as int) >> 15;
         case Format.uint32:
-          return value <= 0 ? 0 : (value as int) << 1;
+          return value <= 0 ? 0 : value * 2 + ((value as int) >> 30);
         case Format.int8:
           return (value as int) >> 24;
         case Format.int16:
@@ -277,14 +281,14 @@ num convertFormatValue(num value, Format from, Format to) {
         case Format.float16:
         case Format.float32:
         case Format.float64:
-          return value / 0x7fffffff;
+          return value < 0 ? value / 0x80000000 : value / 0x7fffffff;
       }
     case Format.float16:
     case Format.float32:
     case Format.float64:
       switch (to) {
         case Format.uint1:
-          return value == 0 ? 0 : 1;
+          return value <= 0 ? 0 : 1;
         case Format.uint2:
           return (value.clamp(0, 1) * 3).toInt();
         case Format.uint4:
