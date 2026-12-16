@@ -9,6 +9,7 @@ import '../exif/exif_data.dart';
 import '../util/_alpha_weight.dart';
 import '../util/color_util.dart';
 import '../util/image_exception.dart';
+import '_palette_index.dart';
 import 'icc_profile.dart';
 import 'image_data.dart';
 import 'image_data_float16.dart';
@@ -1020,13 +1021,10 @@ class Image extends Iterable<Pixel> {
   /// Set the color of the pixel at the given coordinates to the color of the
   /// given Color [c].
   void setPixel(int x, int y, Color c) {
-    if (c is Pixel) {
-      if (c.image.hasPalette) {
-        if (hasPalette) {
-          data?.setPixelRgb(x, y, c.index, 0, 0);
-          return;
-        }
-      }
+    final p = palette;
+    if (p != null) {
+      data?.setPixelR(x, y, paletteIndexFor(p, c));
+      return;
     }
     data?.setPixelRgba(x, y, c.r, c.g, c.b, c.a);
   }

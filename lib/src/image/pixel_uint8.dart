@@ -5,6 +5,7 @@ import '../color/channel_iterator.dart';
 import '../color/color.dart';
 import '../color/format.dart';
 import '../util/color_util.dart';
+import '_palette_index.dart';
 import 'image.dart';
 import 'image_data_uint8.dart';
 import 'palette.dart';
@@ -252,7 +253,7 @@ class PixelUint8 extends Iterable<num> implements Pixel {
   @override
   void set(Color c) {
     if (image.hasPalette) {
-      index = c.index;
+      index = paletteIndexFor(image.palette!, c);
     } else {
       r = c.r;
       g = c.g;
