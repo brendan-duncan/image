@@ -25,6 +25,24 @@ void main() {
       });
     }
 
+    // Pixel data of 4 bytes or less must still be written out of line, since
+    // StripOffsets holds an offset rather than the data itself.
+    for (final (w, h, nc) in [
+      (1, 1, 1),
+      (4, 1, 1),
+      (1, 4, 1),
+      (5, 1, 1),
+      (2, 1, 2),
+      (1, 1, 4),
+      (1, 1, 3),
+    ]) {
+      test('${w}x$h with $nc channels round-trips', () {
+        final image = _image(w, h, numChannels: nc);
+        final decoded = decodeTiff(encodeTiff(image))!;
+        expect(imagesAreEqual(image, decoded), isTrue);
+      });
+    }
+
     test('removes copied tile tags without changing the source EXIF', () {
       final image = _image(17, 19);
       final sourceIfd = image.exif.imageIfd;
@@ -108,10 +126,10 @@ Image _image(int width, int height, {int numChannels = 3}) {
   final image = Image(width: width, height: height, numChannels: numChannels);
   for (final p in image) {
     p
-      ..r = (p.x * 17 + p.y * 3) % 256
-      ..g = (p.x * 5 + p.y * 11) % 256
-      ..b = (p.x * 13 + p.y * 7) % 256
-      ..a = (p.x * 29 + p.y * 19) % 256;
+      ..r = (p.x * 17 + p.y * 3 + 10) % 256
+      ..g = (p.x * 5 + p.y * 11 + 20) % 256
+      ..b = (p.x * 13 + p.y * 7 + 30) % 256
+      ..a = (p.x * 29 + p.y * 19 + 40) % 256;
   }
   return image;
 }

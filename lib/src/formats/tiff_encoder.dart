@@ -87,7 +87,8 @@ class TiffEncoder extends Encoder {
       // out-of-line data; StripByteCounts keeps the real length.
       pixels = Uint8List(5)..setRange(0, pixels.length, pixels);
     }
-    // The pixel data is written straight from the image, without a copy.
+    // The pixel data is written straight from the image, without a copy
+    // (unless padded above).
     ifd0['StripOffsets'] = IfdValueUndefined.view(pixels);
 
     if (image.hasPalette) {
