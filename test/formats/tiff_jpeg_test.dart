@@ -30,6 +30,7 @@ class _JpegTiffOptions {
   final int? tileWidth;
   final int? tileHeight;
   final int? planarConfiguration;
+  final List<_TiffTagSpec> extraTags;
 
   _JpegTiffOptions({
     required this.width,
@@ -42,6 +43,7 @@ class _JpegTiffOptions {
     this.tileWidth,
     this.tileHeight,
     this.planarConfiguration,
+    this.extraTags = const [],
   });
 }
 
@@ -159,6 +161,7 @@ Uint8List _buildJpegTiff(_JpegTiffOptions opt) {
     _TiffTagSpec.fixed(262, 3, 1, _uint16Bytes([opt.photometric])),
     _TiffTagSpec.fixed(277, 3, 1, _uint16Bytes([opt.samplesPerPixel])),
     _TiffTagSpec.fixed(284, 3, 1, _uint16Bytes([opt.planarConfiguration ?? 1])),
+    ...opt.extraTags,
   ];
 
   if (tiled) {
@@ -225,6 +228,66 @@ Uint8List _buildJpegTiff(_JpegTiffOptions opt) {
 
   tables.add(eoi);
   return (tables: _concatBytes(tables), body: _concatBytes(body));
+}
+
+// The index of the first [marker] segment in [jpeg].
+int _findMarker(Uint8List jpeg, int marker) {
+  for (var i = 0; i + 1 < jpeg.length; ++i) {
+    if (jpeg[i] == 0xff && jpeg[i + 1] == marker) {
+      return i;
+    }
+  }
+  throw StateError('JPEG marker ${marker.toRadixString(16)} not found');
+}
+
+// Inserts an Adobe APP14 marker with color [transform] after the SOI.
+Uint8List _withAdobe(Uint8List jpeg, int transform) => _concatBytes([
+      Uint8List.sublistView(jpeg, 0, 2),
+      Uint8List.fromList([
+        0xff, 0xee, 0, 14, //
+        0x41, 0x64, 0x6f, 0x62, 0x65, 0, // 'Adobe\0'
+        100, 0, 0, 0, 0, transform,
+      ]),
+      Uint8List.sublistView(jpeg, 2),
+    ]);
+
+// Removes the JFIF APP0 marker that follows the SOI.
+Uint8List _withoutJfif(Uint8List jpeg) {
+  expect(jpeg[2] == 0xff && jpeg[3] == 0xe0, isTrue);
+  final end = 4 + ((jpeg[4] << 8) | jpeg[5]);
+  return _concatBytes(
+      [Uint8List.sublistView(jpeg, 0, 2), Uint8List.sublistView(jpeg, end)]);
+}
+
+// Sets the component identifiers of the frame and scan of [jpeg] to
+// 0, 1, 2, ...
+Uint8List _withIndexComponentIds(Uint8List jpeg) {
+  final out = Uint8List.fromList(jpeg);
+  final sof = _findMarker(out, 0xc0);
+  for (var k = 0; k < out[sof + 9]; ++k) {
+    out[sof + 10 + 3 * k] = k;
+  }
+  final sos = _findMarker(out, 0xda);
+  for (var k = 0; k < out[sos + 4]; ++k) {
+    out[sos + 5 + 2 * k] = k;
+  }
+  return out;
+}
+
+// The strips of the first image of TIFF [bytes], and its JPEGTables.
+({List<Uint8List> strips, Uint8List? tables, TiffImage info}) _tiffStrips(
+    Uint8List bytes) {
+  final info = TiffDecoder().startDecode(bytes)!.images[0];
+  final strips = <Uint8List>[
+    for (var i = 0; i < info.tileOffsets!.length; ++i)
+      Uint8List.sublistView(bytes, info.tileOffsets![i],
+          info.tileOffsets![i] + info.tileByteCounts![i]),
+  ];
+  return (
+    strips: strips,
+    tables: info.tags[0x015b]?.read()?.toData(),
+    info: info
+  );
 }
 
 Image _testImage(int width, int height) {
@@ -451,6 +514,147 @@ void main() {
         expect(image.height, equals(height));
         expect(image.numChannels, equals(3));
         expectImagesClose(expected, image, tolerance: 0);
+      });
+      // libtiff decodes the samples of a non-YCbCr TIFF as they're stored,
+      // unless a JFIF or Adobe marker says they're YCbCr.
+      test('RGB photometric with unmarked samples', () {
+        const width = 24;
+        const height = 16;
+        final jpeg = encodeJpg(_testImage(width, height), quality: 90);
+        final unmarked = _withoutJfif(jpeg);
+        // An Adobe transform of 0 marks the samples as RGB.
+        final raw = decodeJpg(_withAdobe(unmarked, 0))!;
+        final converted = decodeJpg(jpeg)!;
+
+        Image? decode(Uint8List strip) =>
+            decodeTiff(_buildJpegTiff(_JpegTiffOptions(
+                width: width,
+                height: height,
+                photometric: TiffPhotometricType.rgb.index,
+                samplesPerPixel: 3,
+                chunks: [strip])));
+
+        expectImagesClose(raw, decode(unmarked)!, tolerance: 0);
+        expectImagesClose(converted, decode(jpeg)!, tolerance: 0);
+        expectImagesClose(converted, decode(_withAdobe(unmarked, 1))!,
+            tolerance: 0);
+        expect(raw.getPixel(5, 5), isNot(equals(converted.getPixel(5, 5))));
+      });
+
+      // CMYK samples are plain ink values whatever the JPEG markers say.
+      test('CMYK photometric ignores Adobe and component ids', () {
+        final bytes =
+            File('test/_data/tiff/jpeg_tables_cmyk.tif').readAsBytesSync();
+        final ref = decodePng(
+            File('test/_data/tiff/jpeg_tables_cmyk.png').readAsBytesSync())!;
+        final tiff = _tiffStrips(bytes);
+
+        for (final patch in [
+          (Uint8List s) => _withAdobe(s, 0),
+          _withIndexComponentIds,
+        ]) {
+          final image = decodeTiff(_buildJpegTiff(_JpegTiffOptions(
+              width: tiff.info.width,
+              height: tiff.info.height,
+              photometric: TiffPhotometricType.cmyk.index,
+              samplesPerPixel: 4,
+              rowsPerStrip: tiff.info.tileHeight,
+              chunks: tiff.strips.map(patch).toList(),
+              jpegTables: tiff.tables)));
+          expect(image, isNotNull);
+          expectImagesClose(ref, image!, tolerance: 2);
+        }
+      });
+
+      // Outside of TIFF, 4 components with ids 0 to 3 and no Adobe marker
+      // could be CMYK or RGBA, so they're refused.
+      test('JPEG with unmarked 4 components is refused', () {
+        final bytes =
+            File('test/_data/tiff/jpeg_tables_cmyk.tif').readAsBytesSync();
+        final tiff = _tiffStrips(bytes);
+        final tables = tiff.tables!;
+        final strip = tiff.strips[0];
+        final jpeg = _withIndexComponentIds(_concatBytes([
+          Uint8List.sublistView(strip, 0, 2),
+          Uint8List.sublistView(tables, 2, tables.length - 2),
+          Uint8List.sublistView(strip, 2),
+        ]));
+        expect(() => decodeJpg(jpeg), throwsA(isA<ImageException>()));
+      });
+
+      // Separate Y, Cb and Cr planes, with the chroma planes subsampled.
+      test('planar YCbCr', () {
+        const width = 37;
+        const height = 29;
+        const sub = 2;
+        const cw = (width + sub - 1) ~/ sub;
+        const ch = (height + sub - 1) ~/ sub;
+        final source = _testImage(width, height);
+        final planeSizes = [(width, height), (cw, ch), (cw, ch)];
+        final planeJpegs = <Uint8List>[];
+        final planes = <Image>[];
+        for (var plane = 0; plane < 3; ++plane) {
+          final (pw, ph) = planeSizes[plane];
+          // A gray image decodes with the plane samples in each channel.
+          final gray = Image(width: pw, height: ph);
+          for (final p in gray) {
+            final s = source.getPixel(
+                min(p.x * (plane > 0 ? sub : 1), width - 1),
+                min(p.y * (plane > 0 ? sub : 1), height - 1));
+            final v = plane == 0
+                ? s.r
+                : plane == 1
+                    ? s.g
+                    : s.b;
+            p.setRgb(v, v, v);
+          }
+          final jpeg = encodeJpg(gray, quality: 95);
+          planeJpegs.add(jpeg);
+          planes.add(decodeJpg(jpeg)!);
+        }
+
+        final expected = Image(width: width, height: height);
+        for (final p in expected) {
+          final l = planes[0].getPixel(p.x, p.y).r;
+          final cb = planes[1].getPixel(p.x ~/ sub, p.y ~/ sub).r - 128;
+          final cr = planes[2].getPixel(p.x ~/ sub, p.y ~/ sub).r - 128;
+          p.setRgb(
+              (l + 1.402 * cr).round().clamp(0, 255),
+              (l - 0.344136 * cb - 0.714136 * cr).round().clamp(0, 255),
+              (l + 1.772 * cb).round().clamp(0, 255));
+        }
+
+        final image = decodeTiff(_buildJpegTiff(_JpegTiffOptions(
+            width: width,
+            height: height,
+            photometric: TiffPhotometricType.yCbCr.index,
+            samplesPerPixel: 3,
+            planarConfiguration: 2,
+            chunks: planeJpegs,
+            extraTags: [
+              _TiffTagSpec.fixed(530, 3, 2, _uint16Bytes([sub, sub])),
+            ])));
+        expect(image, isNotNull);
+        expectImagesClose(expected, image!);
+      });
+
+      // A JPEGTables tag without an EOI marker still gives its tables.
+      test('JPEGTables without EOI', () {
+        const width = 24;
+        const height = 16;
+        final jpeg = encodeJpg(_testImage(width, height), quality: 90);
+        final split = _splitJpegTables(jpeg);
+        final tables =
+            Uint8List.sublistView(split.tables, 0, split.tables.length - 2);
+        final image = decodeTiff(_buildJpegTiff(_JpegTiffOptions(
+            width: width,
+            height: height,
+            photometric: TiffPhotometricType.rgb.index,
+            samplesPerPixel: 3,
+            chunks: [split.body],
+            jpegTables: tables)));
+        expect(image, isNotNull);
+        expectImagesClose(decodeJpg(jpeg)!, image!, tolerance: 0);
       });
     });
   });

@@ -32,7 +32,9 @@ class JpegImageWriter {
   // Color mode of the JPEG components.
   late final JpegColorMode _colorMode;
   // Whether chroma components are upsampled with libjpeg's triangle filter.
-  // At 1/8 scale libjpeg uses box upsampling instead.
+  // At 1/8 scale box upsampling is used instead. (When scaling, libjpeg 7+
+  // and libjpeg-turbo scale chroma up in the inverse DCT, which the triangle
+  // filter at 1/2 and 1/4 scale and box upsampling at 1/8 only approximate.)
   late final bool _fancyUpsampling;
   // Reusable upsampled row buffers, one per component.
   final List<Uint8List?> _rowBuffers;
@@ -59,7 +61,7 @@ class JpegImageWriter {
     final width = flipWidthHeight ? h : w;
     final height = flipWidthHeight ? w : h;
 
-    final colorMode = getJpegColorMode(jpeg.frame?.componentsOrder, jpeg.adobe);
+    final colorMode = jpeg.colorMode;
     if (colorMode == null) {
       throw ImageException('Unsupported color mode');
     }
@@ -135,7 +137,7 @@ class JpegImageWriter {
   }
 
   // Upsamples the component lines for output row [y]. Returns false when a
-  // vertical neighbour row isn't decoded yet, so the caller can defer the row
+  // vertical neighbor row isn't decoded yet, so the caller can defer the row
   // until the next band.
   bool _buildComponentRows(int y, [List<Uint8List?>? pendingLines]) {
     final components = jpeg.components;
