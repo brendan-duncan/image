@@ -15,6 +15,8 @@
 * Decode TIFF old-style JPEG with one scan split across strips, and LZW from before libtiff 5.
 * `hsvToRgb` and `adjustColor` hue no longer hang on huge or infinite hues, or throw on NaN.
 * Fix TIFF Group 3 and 4 fax lines that change color at every pixel.
+* Fix 16 bit binary PGM and PPM decoding.
+* PNM samples are scaled by maxval; PBM 1 is black; decode binary PBM (P4) and headers without line breaks.
 
 # 4.13.1
 

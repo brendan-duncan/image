@@ -1,4 +1,3 @@
-import 'dart:collection';
 import 'dart:typed_data';
 
 import '../color/color.dart';
@@ -12,7 +11,7 @@ import 'decode_info.dart';
 import 'decoder.dart';
 import 'image_format.dart';
 
-enum PnmFormat { invalid, pbm, pgm2, pgm5, ppm3, ppm6 }
+enum PnmFormat { invalid, pbm, pgm2, pgm5, ppm3, ppm6, pbm4 }
 
 class PnmInfo extends DecodeInfo {
   // The width of the image canvas.
@@ -33,11 +32,10 @@ class PnmInfo extends DecodeInfo {
   PnmFormat format = PnmFormat.invalid;
 }
 
-/// Decode a PNM image.
+/// Decode a PNM (PBM, PGM or PPM) image.
 class PnmDecoder extends Decoder {
   PnmInfo? info;
   InputBuffer? input;
-  final _tokens = Queue<String>();
 
   /// The maximum number of pixels (width * height) of the image. Larger
   /// images throw an [ImageException]. A value <= 0 disables the limit.
@@ -49,15 +47,11 @@ class PnmDecoder extends Decoder {
   @override
   ImageFormat get format => ImageFormat.pnm;
 
-  /// Is the given file a valid TGA image?
+  /// Is the given file a valid PNM image?
   @override
   bool isValidFile(Uint8List data) {
     input = InputBuffer(data);
-    final tk = _getNextToken();
-    if (tk == 'P1' || tk == 'P2' || tk == 'P5' || tk == 'P3' || tk == 'P6') {
-      return true;
-    }
-    return false;
+    return _formatFromMagic(_getNextToken()) != PnmFormat.invalid;
   }
 
   @override
@@ -78,26 +72,12 @@ class PnmDecoder extends Decoder {
   DecodeInfo? _startDecode(Uint8List bytes) {
     input = InputBuffer(bytes);
 
-    final tk = _getNextToken();
-    if (tk == 'P1') {
-      info = PnmInfo();
-      info!.format = PnmFormat.pbm;
-    } else if (tk == 'P2') {
-      info = PnmInfo();
-      info!.format = PnmFormat.pgm2;
-    } else if (tk == 'P5') {
-      info = PnmInfo();
-      info!.format = PnmFormat.pgm5;
-    } else if (tk == 'P3') {
-      info = PnmInfo();
-      info!.format = PnmFormat.ppm3;
-    } else if (tk == 'P6') {
-      info = PnmInfo();
-      info!.format = PnmFormat.ppm6;
-    } else {
+    final format = _formatFromMagic(_getNextToken());
+    if (format == PnmFormat.invalid) {
       input = null;
       return null;
     }
+    info = PnmInfo()..format = format;
 
     info!.width = _parseNextInt();
     info!.height = _parseNextInt();
@@ -123,66 +103,92 @@ class PnmDecoder extends Decoder {
       return null;
     }
 
-    if (info!.format == PnmFormat.pbm) {
-      _checkLength(1);
+    final format = info!.format;
+    final width = info!.width;
+    final height = info!.height;
+
+    // PBM: 1 is black and 0 is white.
+    if (format == PnmFormat.pbm || format == PnmFormat.pbm4) {
       final image = Image(
-          width: info!.width,
-          height: info!.height,
-          numChannels: 1,
-          format: Format.uint1);
-      for (final p in image) {
-        final tk = _getNextToken();
-        if (tk == '1') {
-          p.setRgb(1, 1, 1);
-        } else {
-          p.setRgb(0, 0, 0);
+          width: width, height: height, numChannels: 1, format: Format.uint1);
+      if (format == PnmFormat.pbm4) {
+        // Rows of bits, most significant first, each row padded to a byte.
+        input!.skip(1);
+        final rowBytes = (width + 7) >> 3;
+        _checkLength(rowBytes * height);
+        for (var y = 0; y < height; ++y) {
+          final row = input!.readBytes(rowBytes);
+          for (var x = 0; x < width; ++x) {
+            final bit = (row[x >> 3] >> (7 - (x & 7))) & 1;
+            image.setPixelRgb(x, y, 1 - bit, 0, 0);
+          }
         }
-      }
-      return image;
-    } else if (info!.format == PnmFormat.pgm2 ||
-        info!.format == PnmFormat.pgm5) {
-      final maxValue = _parseNextInt();
-      if (maxValue == 0) {
-        return null;
-      }
-      _checkLength(1);
-      final image = Image(
-          width: info!.width,
-          height: info!.height,
-          numChannels: 1,
-          format: formatFromMaxValue(maxValue));
-      for (final p in image) {
-        final g = _readValue(info!.format, maxValue);
-        p.setRgb(g, g, g);
-      }
-      return image;
-    } else if (info!.format == PnmFormat.ppm3 ||
-        info!.format == PnmFormat.ppm6) {
-      final maxValue = _parseNextInt();
-      if (maxValue == 0) {
-        return null;
-      }
-      _checkLength(3);
-      final image = Image(
-          width: info!.width,
-          height: info!.height,
-          format: formatFromMaxValue(maxValue));
-      for (final p in image) {
-        final r = _readValue(info!.format, maxValue);
-        final g = _readValue(info!.format, maxValue);
-        final b = _readValue(info!.format, maxValue);
-        p.setRgb(r, g, b);
+      } else {
+        // Every value is a single digit, with or without whitespace between.
+        _checkLength(width * height);
+        for (final p in image) {
+          _skipSpace();
+          if (input!.isEOS) {
+            throw ImageException('Truncated PNM data');
+          }
+          p.r = input!.readByte() == 0x31 ? 0 : 1; // '1'
+        }
       }
       return image;
     }
 
-    return null;
+    final maxValue = _parseNextInt();
+    if (maxValue <= 0 || maxValue > 65535) {
+      return null;
+    }
+
+    final binary = format == PnmFormat.pgm5 || format == PnmFormat.ppm6;
+    final numChannels =
+        format == PnmFormat.pgm2 || format == PnmFormat.pgm5 ? 1 : 3;
+    final wide = binary && maxValue > 255;
+
+    if (binary) {
+      // A single whitespace character separates the header from the data.
+      input!.skip(1);
+    }
+    // Every value takes at least a byte, so less data than that is truncated.
+    _checkLength(width * height * numChannels * (wide ? 2 : 1));
+
+    final image = Image(
+        width: width,
+        height: height,
+        numChannels: numChannels,
+        format: formatFromMaxValue(maxValue));
+
+    // Samples range from 0 to maxValue; scale them to the image format.
+    final formatMax = image.maxChannelValue.toInt();
+    int readValue() {
+      final v = binary
+          ? wide
+              ? (input!.readByte() << 8) | input!.readByte()
+              : input!.readByte()
+          : _parseNextInt();
+      final c = v < 0 ? 0 : (v > maxValue ? maxValue : v);
+      return maxValue == formatMax
+          ? c
+          : (c * formatMax + (maxValue >> 1)) ~/ maxValue;
+    }
+
+    for (final p in image) {
+      if (numChannels == 1) {
+        p.r = readValue();
+      } else {
+        final r = readValue();
+        final g = readValue();
+        final b = readValue();
+        p.setRgb(r, g, b);
+      }
+    }
+    return image;
   }
 
-  // Every value takes at least a byte, so less data than values is truncated.
-  void _checkLength(int numChannels) {
-    final values = info!.width * info!.height * numChannels;
-    if (input!.length + _tokens.length < values) {
+  void _checkLength(int bytes) {
+    if (input!.length < bytes) {
       throw ImageException('Truncated PNM data');
     }
   }
@@ -203,54 +209,63 @@ class PnmDecoder extends Decoder {
     return Format.uint1;
   }
 
-  int _readValue(PnmFormat format, int maxValue) {
-    if (format == PnmFormat.pgm5 || format == PnmFormat.ppm6) {
-      // Samples are 2 bytes, most significant first, when maxval > 255.
-      if (maxValue > 255) {
-        return (input!.readByte() << 8) | input!.readByte();
+  static PnmFormat _formatFromMagic(String tk) {
+    switch (tk) {
+      case 'P1':
+        return PnmFormat.pbm;
+      case 'P2':
+        return PnmFormat.pgm2;
+      case 'P3':
+        return PnmFormat.ppm3;
+      case 'P4':
+        return PnmFormat.pbm4;
+      case 'P5':
+        return PnmFormat.pgm5;
+      case 'P6':
+        return PnmFormat.ppm6;
+      default:
+        return PnmFormat.invalid;
+    }
+  }
+
+  int _parseNextInt() => int.tryParse(_getNextToken()) ?? 0;
+
+  static bool _isSpace(int c) => c == 0x20 || (c >= 0x09 && c <= 0x0d);
+
+  // Skips whitespace and comments, which run from '#' to the end of the line.
+  void _skipSpace() {
+    final inp = input!;
+    while (!inp.isEOS) {
+      final c = inp[0];
+      if (c == 0x23) {
+        // '#'
+        while (!inp.isEOS && inp[0] != 0x0a && inp[0] != 0x0d) {
+          inp.offset++;
+        }
+      } else if (_isSpace(c)) {
+        inp.offset++;
+      } else {
+        break;
       }
-      return input!.readByte();
-    }
-    return _parseNextInt();
-  }
-
-  int _parseNextInt() {
-    final tk = _getNextToken();
-    if (tk.isEmpty) {
-      return 0;
-    }
-    try {
-      return int.parse(tk);
-    } catch (e) {
-      return 0;
     }
   }
 
+  // Reads the next header token, leaving the input at the character after it.
   String _getNextToken() {
     if (input == null) {
       return '';
     }
-    if (_tokens.isNotEmpty) {
-      return _tokens.removeFirst();
-    }
-    var line = input!.readStringLine().trim();
-    if (line.isEmpty) {
-      return '';
-    }
-    while (line.startsWith('#')) {
-      line = input!.readStringLine(70).trim();
-    }
-    final tk = line.split(' ').where((element) => element != "").toList();
-    for (var i = 0; i < tk.length; ++i) {
-      if (tk[i].startsWith('#')) {
-        tk.length = i;
+    _skipSpace();
+    final inp = input!;
+    final codes = <int>[];
+    while (!inp.isEOS && codes.length < 20) {
+      final c = inp[0];
+      if (_isSpace(c) || c == 0x23) {
         break;
       }
+      codes.add(c);
+      inp.offset++;
     }
-    _tokens.addAll(tk);
-    if (_tokens.isEmpty) {
-      return '';
-    }
-    return _tokens.removeFirst();
+    return String.fromCharCodes(codes);
   }
 }
