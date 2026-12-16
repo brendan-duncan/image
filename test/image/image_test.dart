@@ -554,6 +554,57 @@ void main() {
 
         expect(image.getPixelIndex(0, 0), 1);
       });
+
+      test('set maps a pixel of another palette by color, ${format.name}',
+          () {
+        final srcPalette = PaletteUint8(2, 3)
+          ..setRgb(0, 0, 0, 0)
+          ..setRgb(1, 255, 0, 0);
+        final src = Image(width: 2, height: 1, palette: srcPalette)
+          ..setPixelIndex(0, 0, 0)
+          ..setPixelIndex(1, 0, 1);
+        final dstPalette = PaletteUint8(2, 3)
+          ..setRgb(0, 250, 0, 0)
+          ..setRgb(1, 0, 0, 0);
+        final dst =
+            Image(width: 2, height: 1, format: format, palette: dstPalette);
+
+        dst.getPixel(0, 0).set(src.getPixel(1, 0));
+        dst.setPixel(1, 0, src.getPixel(0, 0));
+
+        expect(dst.getPixelIndex(0, 0), 0);
+        expect(dst.getPixelIndex(1, 0), 1);
+      });
+
+      test('set keeps the index of a copied ${format.name} palette', () {
+        // Two entries share a color: a copy of the palette keeps the index
+        // rather than the first match.
+        final palette = PaletteUint8(2, 3)
+          ..setRgb(0, 9, 9, 9)
+          ..setRgb(1, 9, 9, 9);
+        final src = Image(width: 1, height: 1, palette: palette)
+          ..setPixelIndex(0, 0, 1);
+        final dst = Image(
+            width: 1, height: 1, format: format, palette: palette.clone());
+
+        dst.getPixel(0, 0).set(src.getPixel(0, 0));
+
+        expect(dst.getPixelIndex(0, 0), 1);
+      });
+
+      test('set takes a plain color as the ${format.name} palette index', () {
+        final palette = PaletteUint8(2, 3)
+          ..setRgb(0, 255, 0, 0)
+          ..setRgb(1, 0, 0, 0);
+        final image =
+            Image(width: 2, height: 1, format: format, palette: palette);
+
+        image.getPixel(0, 0).set(ColorUint8.rgb(1, 0, 0));
+        image.setPixel(1, 0, ColorUint8.rgb(1, 0, 0));
+
+        expect(image.getPixelIndex(0, 0), 1);
+        expect(image.getPixelIndex(1, 0), 1);
+      });
     }
 
     test('float cubic with mixed alpha keeps colors near the taps', () {
