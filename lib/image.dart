@@ -117,6 +117,7 @@ export 'src/formats/ico_decoder.dart';
 export 'src/formats/ico_encoder.dart';
 export 'src/formats/image_format.dart';
 export 'src/formats/jpeg/jpeg_adobe.dart';
+export 'src/formats/jpeg/jpeg_color_mode.dart';
 export 'src/formats/jpeg/jpeg_component.dart';
 export 'src/formats/jpeg/jpeg_data.dart';
 export 'src/formats/jpeg/jpeg_frame.dart';

@@ -18,6 +18,9 @@ import 'tiff_fax_decoder.dart';
 import 'tiff_lzw_decoder.dart';
 
 class TiffImage {
+  // TIFF tag number for JPEGTables.
+  static const _jpegTablesTag = 0x015b;
+
   Map<int, TiffEntry> tags = {};
   int width = 0;
   int height = 0;
@@ -35,6 +38,10 @@ class TiffImage {
   // YCbCr to RGB conversion: ReferenceBlackWhite and luma coefficients.
   final _yCbCrRef = <double>[0, 255, 128, 255, 128, 255];
   final _yCbCrLuma = <double>[0.299, 0.587, 0.114];
+  // Parsed JPEG table segments from the JPEGTables tag, without SOI/EOI.
+  Uint8List? _jpegTableData;
+  // Indicates if the JPEGTables tag has been read.
+  bool _jpegTablesRead = false;
   bool tiled = false;
   int tileWidth = 0;
   int tileHeight = 0;
@@ -47,6 +54,7 @@ class TiffImage {
   int? t4Options = 0;
   int? t6Options = 0;
   int? extraSamples;
+  int planarConfiguration = 1;
   int colorMapSamples = 0;
   List<int>? colorMap;
   // Starting index in the [colorMap] for the red channel.
@@ -186,6 +194,7 @@ class TiffImage {
     t4Options = _readTag(exifTagNameToID['T4Options']!);
     t6Options = _readTag(exifTagNameToID['T6Options']!);
     extraSamples = _readTag(exifTagNameToID['ExtraSamples']!);
+    planarConfiguration = _readTag(exifTagNameToID['PlanarConfiguration']!, 1);
 
     // Determine which kind of image we are dealing with.
     switch (photometricType) {
@@ -344,13 +353,20 @@ class TiffImage {
     if (compression == TiffCompression.oldJpeg) {
       final stream = _oldJpegStream(p);
       if (stream != null) {
-        final jpeg = JpegDecoder(maxPixels: width * height).decode(stream);
+        final jpeg =
+            JpegDecoder(maxPixels: width * height, fancyUpsampling: false)
+                .decode(stream);
         if (jpeg != null) {
           _jpegToImage(jpeg, image, 0, 0, min(width, jpeg.width),
               min(height, jpeg.height));
         }
         return image;
       }
+    }
+
+    if (planarConfiguration == 2 && compression == TiffCompression.jpeg) {
+      _decodePlanarJpeg(p, image);
+      return image;
     }
 
     for (var tileY = 0, ti = 0; tileY < tilesY; ++tileY) {
@@ -527,11 +543,7 @@ class TiffImage {
         byteData = InputBuffer(inflate(data, bytesInThisTile));
       } else if (compression == TiffCompression.oldJpeg ||
           compression == TiffCompression.jpeg) {
-        final data = p.toList(0, byteCount);
-        // Only tileWidth x tileHeight pixels are used, so a JPEG declaring
-        // more is refused rather than allocated
-        final tile = JpegDecoder(maxPixels: tileWidth * tileHeight)
-            .decode(data as Uint8List);
+        final tile = _decodeJpegTile(p, byteCount);
         if (tile != null) {
           _jpegToImage(tile, image, outX, outY, tileWidth, tileHeight);
         }
@@ -785,58 +797,226 @@ class TiffImage {
 
   void _jpegToImage(Image tile, Image image, int outX, int outY, int tileWidth,
       int tileHeight) {
-    final width = tileWidth;
-    final height = tileHeight;
+    final width = min(tileWidth, min(tile.width, image.width - outX));
+    final height = min(tileHeight, min(tile.height, image.height - outY));
+    if (width <= 0 || height <= 0) {
+      return;
+    }
+    final invert = photometricType == TiffPhotometricType.whiteIsZero;
+    final mx = image.maxChannelValue.toInt();
+    final channels = image.numChannels;
+    final p = tile.getPixel(0, 0);
     for (var y = 0; y < height; y++) {
       for (var x = 0; x < width; x++) {
-        image.setPixel(x + outX, y + outY, tile.getPixel(x, y));
+        tile.getPixel(x, y, p);
+        var r = p.r;
+        var g = p.g;
+        var b = p.b;
+        if (invert) {
+          r = mx - r;
+          if (channels >= 3) {
+            g = mx - g;
+            b = mx - b;
+          }
+        }
+        if (channels == 1) {
+          image.setPixelR(x + outX, y + outY, r);
+        } else if (channels == 2) {
+          image.setPixelRgba(x + outX, y + outY, r, 0, 0, p.a);
+        } else if (channels == 3) {
+          image.setPixelRgb(x + outX, y + outY, r, g, b);
+        } else {
+          image.setPixelRgba(x + outX, y + outY, r, g, b, p.a);
+        }
       }
     }
-    /*Uint8List data = jpeg.getData(width, height);
-    List components = jpeg.components;
+  }
 
-    int i = 0;
-    int j = 0;
-    switch (components.length) {
-      case 1: // Luminance
-        for (int y = 0; y < height; y++) {
-          for (int x = 0; x < width; x++) {
-            int Y = data[i++];
-            image.setPixel(x + outX, y + outY, getColor(Y, Y, Y, 255));
+  // Decodes a JPEG strip or tile from the current input buffer offset.
+  Image? _decodeJpegTile(InputBuffer p, int byteCount) {
+    var data = p.toUint8List(0, byteCount);
+    if (compression == TiffCompression.jpeg) {
+      data = _jpegStream(data);
+    }
+    // Old-style JPEG keeps box upsampling for compatibility.
+    final fancyUpsampling = compression != TiffCompression.oldJpeg;
+    return JpegDecoder(
+            maxPixels: tileWidth * tileHeight, fancyUpsampling: fancyUpsampling)
+        .decode(data);
+  }
+
+  // Decodes planar-separated JPEG strips or tiles, where each component plane
+  // is encoded independently as a single-component JPEG stream.
+  void _decodePlanarJpeg(InputBuffer p, Image image) {
+    final offsets = tileOffsets;
+    final counts = tileByteCounts;
+    if (offsets == null || counts == null) {
+      throw ImageException('Missing planar JPEG tile offsets');
+    }
+    final tilesPerPlane = tilesX * tilesY;
+    final isCmyk =
+        photometricType == TiffPhotometricType.cmyk && samplesPerPixel == 4;
+    final isDirect = !isCmyk &&
+        image.format == Format.uint8 &&
+        image.numChannels == samplesPerPixel &&
+        (photometricType == TiffPhotometricType.rgb ||
+            photometricType == TiffPhotometricType.blackIsZero ||
+            photometricType == TiffPhotometricType.whiteIsZero);
+    if (!isCmyk && !isDirect) {
+      throw ImageException('Unsupported planar JPEG color mode');
+    }
+
+    final planes = <Uint8List>[];
+    final target = isDirect ? image.data!.toUint8List() : null;
+    final destStride = isDirect ? image.data!.rowStride : width;
+    final destChannels = isDirect ? image.numChannels : 1;
+    final invertWhite = photometricType == TiffPhotometricType.whiteIsZero;
+    for (var plane = 0; plane < samplesPerPixel; ++plane) {
+      final dest = target ?? Uint8List(width * height);
+      if (!isDirect) {
+        planes.add(dest);
+      }
+      final destChannel = isDirect ? plane : 0;
+      for (var tileY = 0, ti = 0; tileY < tilesY; ++tileY) {
+        for (var tileX = 0; tileX < tilesX; ++tileX, ++ti) {
+          final tileIndex = plane * tilesPerPlane + ti;
+          if (tileIndex >= offsets.length || tileIndex >= counts.length) {
+            throw ImageException('Invalid planar JPEG tile: $tileIndex');
+          }
+          final offset = offsets[tileIndex];
+          final count = counts[tileIndex];
+          p.offset = offset;
+          final tile = _decodeJpegTile(p, count);
+          if (tile == null) {
+            continue;
+          }
+          final outX = tileX * tileWidth;
+          final outY = tileY * tileHeight;
+          final copyW = min(tile.width, min(tileWidth, width - outX));
+          final copyH = min(tile.height, min(tileHeight, height - outY));
+          final tileData = tile.data!.toUint8List();
+          final tileStride = tile.data!.rowStride;
+          final tileChannels = tile.numChannels;
+          final invert = invertWhite && plane == 0;
+          for (var y = 0; y < copyH; ++y) {
+            var si = y * tileStride;
+            var di =
+                (outY + y) * destStride + outX * destChannels + destChannel;
+            for (var x = 0; x < copyW; ++x, si += tileChannels) {
+              var v = tileData[si];
+              if (invert) {
+                v = 255 - v;
+              }
+              dest[di] = v;
+              di += destChannels;
+            }
           }
         }
-        break;
-      case 3: // RGB
-        for (int y = 0; y < height; y++) {
-          for (int x = 0; x < width; x++) {
-            int R = data[i++];
-            int G = data[i++];
-            int B = data[i++];
+      }
+    }
 
-            int c = getColor(R, G, B, 255);
-            image.setPixel(x + outX, y + outY, c);
-          }
+    if (isCmyk) {
+      final c = planes[0];
+      final m = planes[1];
+      final y = planes[2];
+      final k = planes[3];
+      final rgb = <int>[0, 0, 0];
+      for (var py = 0; py < height; ++py) {
+        var di = py * width;
+        for (var px = 0; px < width; ++px, ++di) {
+          cmykToRgb(c[di], m[di], y[di], k[di], rgb);
+          image.setPixelRgb(px, py, rgb[0], rgb[1], rgb[2]);
         }
-        break;
-      case 4: // CMYK
-        for (int y = 0; y < height; y++) {
-          for (int x = 0; x < width; x++) {
-            int C = data[i++];
-            int M = data[i++];
-            int Y = data[i++];
-            int K = data[i++];
+      }
+    }
+  }
 
-            int R = 255 - _clamp(C * (1 - K ~/ 255) + K);
-            int G = 255 - _clamp(M * (1 - K ~/ 255) + K);
-            int B = 255 - _clamp(Y * (1 - K ~/ 255) + K);
-
-            image.setPixel(x + outX, y + outY, getColor(R, G, B, 255));
-          }
+  // Gets the parsed JPEG table segments from the JPEGTables tag.
+  Uint8List? _getJpegTableData() {
+    if (!_jpegTablesRead) {
+      _jpegTablesRead = true;
+      final entry = tags[_jpegTablesTag];
+      if (entry != null) {
+        final tables = entry.read()?.toData();
+        if (tables != null) {
+          _jpegTableData = _parseJpegTables(tables);
         }
-        break;
-      default:
-        throw 'Unsupported color mode';
-    }*/
+      }
+    }
+    return _jpegTableData;
+  }
+
+  // Parses a JPEGTables stream (SOI, table segments, EOI).
+  static Uint8List? _parseJpegTables(Uint8List tables) {
+    if (tables.length < 4 || tables[0] != 0xff || tables[1] != 0xd8) {
+      return null;
+    }
+
+    var pos = 2;
+    while (pos + 1 < tables.length) {
+      if (tables[pos] != 0xff) {
+        return null;
+      }
+      final markerStart = pos;
+      var markerPos = pos + 1;
+      while (markerPos < tables.length && tables[markerPos] == 0xff) {
+        markerPos++;
+      }
+      if (markerPos >= tables.length) {
+        return null;
+      }
+      final marker = tables[markerPos];
+      if (marker == 0xd9) {
+        return Uint8List.sublistView(tables, 2, markerStart);
+      }
+      if (marker == 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+        pos = markerPos + 1;
+        continue;
+      }
+      if (markerPos + 2 >= tables.length) {
+        return null;
+      }
+      final length = (tables[markerPos + 1] << 8) | tables[markerPos + 2];
+      if (length < 2 || markerPos + 1 + length > tables.length) {
+        return null;
+      }
+      pos = markerPos + 1 + length;
+    }
+    return null;
+  }
+
+  // Builds a complete JPEG stream for a TIFF JPEG strip or tile. New-style
+  // TIFF JPEG stores the DQT/DHT segments in JPEGTables (a standalone
+  // SOI..EOI stream), while each strip or tile is another SOI..EOI stream
+  // that may omit those tables. The table segments are inserted between the
+  // strip's SOI and its remaining markers.
+  Uint8List _jpegStream(Uint8List data) {
+    final tableData = _getJpegTableData();
+    if (tableData == null) {
+      return data;
+    }
+
+    var start = 0;
+    if (data.length >= 2 && data[0] == 0xff && data[1] == 0xd8) {
+      start = 2;
+    }
+    final hasEoi = data.length >= 2 &&
+        data[data.length - 2] == 0xff &&
+        data[data.length - 1] == 0xd9;
+    final bodyLength = data.length - start;
+    final out = Uint8List(2 + tableData.length + bodyLength + (hasEoi ? 0 : 2));
+    var offset = 0;
+    out[offset++] = 0xff;
+    out[offset++] = 0xd8;
+    out.setRange(offset, offset + tableData.length, tableData);
+    offset += tableData.length;
+    out.setRange(offset, offset + bodyLength, data, start);
+    offset += bodyLength;
+    if (!hasEoi) {
+      out[offset++] = 0xff;
+      out[offset] = 0xd9;
+    }
+    return out;
   }
 
   void _decodeBilevelTile(InputBuffer p, Image image, int tileX, int tileY) {
