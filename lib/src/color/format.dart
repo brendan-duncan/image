@@ -109,7 +109,7 @@ num convertFormatValue(num value, Format from, Format to) {
         case Format.uint1:
           return value == 0 ? 0 : 1;
         case Format.uint2:
-          return (value as int) >> 1;
+          return (value as int) >> 2;
         case Format.uint4:
           return value;
         case Format.uint8:
@@ -127,7 +127,7 @@ num convertFormatValue(num value, Format from, Format to) {
         case Format.float16:
         case Format.float32:
         case Format.float64:
-          return value / 3;
+          return value / 15;
       }
     case Format.uint8:
       switch (to) {

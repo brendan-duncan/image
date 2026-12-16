@@ -385,6 +385,23 @@ void main() {
       });
     }
 
+    test('convertFormatValue scales uint4 to uint2 and float', () {
+      final values = List.generate(16, (i) => i);
+      expect([
+        for (final v in values)
+          convertFormatValue(v, Format.uint4, Format.uint2)
+      ], [
+        for (final v in values) v >> 2
+      ]);
+      for (final format in [Format.float16, Format.float32, Format.float64]) {
+        expect([
+          for (final v in values) convertFormatValue(v, Format.uint4, format)
+        ], [
+          for (final v in values) v / 15
+        ], reason: format.name);
+      }
+    });
+
     for (final name in [
       'gif/animated.gif',
       'gif/anim_palette.gif',
