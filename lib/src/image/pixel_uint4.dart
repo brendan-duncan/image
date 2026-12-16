@@ -268,10 +268,14 @@ class PixelUint4 extends Iterable<num> implements Pixel {
 
   @override
   void set(Color c) {
-    r = c.r;
-    g = c.g;
-    b = c.b;
-    a = c.a;
+    if (image.hasPalette) {
+      index = c.index;
+    } else {
+      r = c.r;
+      g = c.g;
+      b = c.b;
+      a = c.a;
+    }
   }
 
   @override
