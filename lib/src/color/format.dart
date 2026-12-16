@@ -88,7 +88,7 @@ num convertFormatValue(num value, Format from, Format to) {
         case Format.uint4:
           return value * 5;
         case Format.uint8:
-          return value * 75;
+          return value * 85;
         case Format.uint16:
           return value * 21845;
         case Format.uint32:
