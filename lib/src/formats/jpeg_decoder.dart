@@ -28,10 +28,14 @@ class JpegDecoder extends Decoder {
   /// JPEG divided by [scale], rounded up.
   final int scale;
 
+  /// Whether chroma components are upsampled with libjpeg's triangle filter.
+  /// When false, component samples are replicated in boxes instead.
+  final bool fancyUpsampling;
+
   JpegInfo? info;
   InputBuffer? input;
 
-  JpegDecoder({int? maxPixels, this.scale = 1})
+  JpegDecoder({int? maxPixels, this.scale = 1, this.fancyUpsampling = true})
       : maxPixels = maxPixels ?? Decoder.defaultMaxPixels {
     if (scale != 1 && scale != 2 && scale != 4 && scale != 8) {
       throw ArgumentError.value(scale, 'scale', 'must be 1, 2, 4 or 8');
@@ -75,7 +79,8 @@ class JpegDecoder extends Decoder {
     }
     return (JpegData()
           ..maxPixels = maxPixels
-          ..scale = scale)
+          ..scale = scale
+          ..fancyUpsampling = fancyUpsampling)
         .decodeImage(input!.buffer);
   }
 
@@ -85,6 +90,7 @@ class JpegDecoder extends Decoder {
 
   Image? _decode(Uint8List bytes, {int? frame}) => (JpegData()
         ..maxPixels = maxPixels
-        ..scale = scale)
+        ..scale = scale
+        ..fancyUpsampling = fancyUpsampling)
       .decodeImage(bytes);
 }

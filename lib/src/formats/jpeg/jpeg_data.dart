@@ -17,6 +17,7 @@ import '_jpeg_quantize_html.dart'
     if (dart.library.isolate) '_jpeg_quantize_io.dart'
     if (dart.library.nativewrappers) '_jpeg_quantize_io.dart';
 import 'jpeg_adobe.dart';
+import 'jpeg_color_mode.dart';
 import 'jpeg_component.dart';
 import 'jpeg_frame.dart';
 import 'jpeg_info.dart';
@@ -56,6 +57,10 @@ class JpegData {
   /// Scaling reduces the work and memory of the inverse DCT output and the
   /// decoded image, making it a fast way to decode a thumbnail.
   int scale = 1;
+
+  /// Whether chroma components are upsampled with libjpeg's triangle filter.
+  /// When false, component samples are replicated in boxes instead.
+  bool fancyUpsampling = true;
 
   late InputBuffer input;
   late JpegJfif jfif;
@@ -568,10 +573,10 @@ class JpegData {
     }
 
     final f = frame!;
-    // Refused when the image is built, but only after every scan has been
-    // decoded, so refuse it before the first
-    if (f.components.length == 4 && adobe == null) {
-      throw ImageException('Unsupported color mode (4 components)');
+    final colorMode = getJpegColorMode(f.componentsOrder, adobe);
+    if (colorMode == null) {
+      throw ImageException(
+          'Unsupported color mode (${f.components.length} components)');
     }
     final components = <JpegComponent>[];
     for (var i = 0; i < n; i++) {
@@ -773,6 +778,7 @@ class JpegData {
     final jpeg = JpegData()
       ..maxPixels = maxPixels
       ..scale = scale
+      ..fancyUpsampling = fancyUpsampling
       ..read(bytes);
     return jpeg.getImage();
   }
