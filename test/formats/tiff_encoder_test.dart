@@ -5,7 +5,7 @@ import '../_test_util.dart';
 
 void main() {
   group('TIFF strip encoding', () {
-    for (final size in [(1, 5), (16, 16), (17, 19), (2194, 1234)]) {
+    for (final size in [(1, 1), (1, 5), (16, 16), (17, 19), (2194, 1234)]) {
       test('${size.$1}x${size.$2} preserves pixels without tile tags', () {
         final image = _image(size.$1, size.$2);
         final bytes = encodeTiff(image);
