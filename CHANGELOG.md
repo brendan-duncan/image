@@ -17,6 +17,7 @@
 * Fix TIFF Group 3 and 4 fax lines that change color at every pixel.
 * Fix 16 bit binary PGM and PPM decoding.
 * PNM samples are scaled by maxval; PBM 1 is black; decode binary PBM (P4) and headers without line breaks.
+* Fix TIFF encoding of images with 4 bytes or less of pixel data decoding as black.
 
 # 4.13.1
 
