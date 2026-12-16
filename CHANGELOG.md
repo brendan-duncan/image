@@ -18,6 +18,7 @@
 * Fix 16 bit binary PGM and PPM decoding.
 * PNM samples are scaled by maxval; PBM 1 is black; decode binary PBM (P4) and headers without line breaks.
 * Fix TIFF encoding of images with 4 bytes or less of pixel data decoding as black.
+* Fix `convert` from 2 bit to 8 bit scaling to 225 instead of 255.
 
 # 4.13.1
 
