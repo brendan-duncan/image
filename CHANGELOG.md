@@ -19,6 +19,7 @@
 * PNM samples are scaled by maxval; PBM 1 is black; decode binary PBM (P4) and headers without line breaks.
 * Fix TIFF encoding of images with 4 bytes or less of pixel data decoding as black.
 * Fix `convert` from 2 bit to 8 bit scaling to 225 instead of 255.
+* Decode TIFF images with JPEG compression, including JPEGTables, tiles and separate planes.
 * Fix `convert` from 4 bit to 2 bit and to float overflowing the range.
 * `convert` maps the maximum and minimum of every integer format to those of the target.
 

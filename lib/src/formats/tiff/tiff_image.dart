@@ -11,6 +11,9 @@ import '../../util/color_util.dart';
 import '../../util/float16.dart';
 import '../../util/image_exception.dart';
 import '../../util/input_buffer.dart';
+import '../_guard_decode.dart';
+import '../jpeg/jpeg_color_mode.dart';
+import '../jpeg/jpeg_data.dart';
 import '../jpeg_decoder.dart';
 import 'tiff_bit_reader.dart';
 import 'tiff_entry.dart';
@@ -238,33 +241,33 @@ class TiffImage {
         }
         break;
       case TiffPhotometricType.yCbCr:
+        chromaSubH = 2;
+        chromaSubV = 2;
+        final subTag = tags[exifTagNameToID['YCbCrSubSampling']!]?.read();
+        if (subTag != null && subTag.length >= 2) {
+          chromaSubH = subTag.toInt();
+          chromaSubV = subTag.toInt(1);
+        }
+        final refTag = tags[exifTagNameToID['ReferenceBlackWhite']!]?.read();
+        if (refTag != null && refTag.length >= 6) {
+          for (var i = 0; i < 6; ++i) {
+            _yCbCrRef[i] = refTag.toDouble(i);
+          }
+        }
+        final lumaTag = tags[exifTagNameToID['YCbCrCoefficients']!]?.read();
+        if (lumaTag != null && lumaTag.length >= 3) {
+          for (var i = 0; i < 3; ++i) {
+            _yCbCrLuma[i] = lumaTag.toDouble(i);
+          }
+        }
         if ((compression == TiffCompression.jpeg ||
                 compression == TiffCompression.oldJpeg) &&
             bitsPerSample == 8 &&
             samplesPerPixel == 3) {
-          // The JPEG decoder converts to RGB.
+          // The JPEG decoder converts to RGB, or for separate planes
+          // _decodePlanarJpeg does.
           imageType = TiffImageType.rgb;
         } else {
-          chromaSubH = 2;
-          chromaSubV = 2;
-          final subTag = tags[exifTagNameToID['YCbCrSubSampling']!]?.read();
-          if (subTag != null && subTag.length >= 2) {
-            chromaSubH = subTag.toInt();
-            chromaSubV = subTag.toInt(1);
-          }
-          final refTag = tags[exifTagNameToID['ReferenceBlackWhite']!]?.read();
-          if (refTag != null && refTag.length >= 6) {
-            for (var i = 0; i < 6; ++i) {
-              _yCbCrRef[i] = refTag.toDouble(i);
-            }
-          }
-          final lumaTag = tags[exifTagNameToID['YCbCrCoefficients']!]?.read();
-          if (lumaTag != null && lumaTag.length >= 3) {
-            for (var i = 0; i < 3; ++i) {
-              _yCbCrLuma[i] = lumaTag.toDouble(i);
-            }
-          }
-
           final validSub =
               (chromaSubH == 1 || chromaSubH == 2 || chromaSubH == 4) &&
                   (chromaSubV == 1 || chromaSubV == 2 || chromaSubV == 4);
@@ -832,6 +835,40 @@ class TiffImage {
     }
   }
 
+  // The color space of the JPEG samples as the TIFF declares it. libtiff
+  // decodes the samples as they're stored, converting only YCbCr, rather
+  // than going by the JPEG's markers. Old-style JPEG keeps guessing from the
+  // markers, as its streams often don't match the photometric.
+  JpegColorMode? _jpegColorMode() {
+    if (compression != TiffCompression.jpeg) {
+      return null;
+    }
+    if (planarConfiguration == 2) {
+      return JpegColorMode.grayscale;
+    }
+    switch (photometricType) {
+      case TiffPhotometricType.whiteIsZero:
+      case TiffPhotometricType.blackIsZero:
+        return samplesPerPixel == 1
+            ? JpegColorMode.grayscale
+            : samplesPerPixel == 2
+                ? JpegColorMode.grayscaleAlpha
+                : null;
+      case TiffPhotometricType.rgb:
+        return samplesPerPixel == 3
+            ? JpegColorMode.rgb
+            : samplesPerPixel == 4
+                ? JpegColorMode.rgba
+                : null;
+      case TiffPhotometricType.yCbCr:
+        return samplesPerPixel == 3 ? JpegColorMode.yCbCr : null;
+      case TiffPhotometricType.cmyk:
+        return samplesPerPixel == 4 ? JpegColorMode.cmyk : null;
+      default:
+        return null;
+    }
+  }
+
   // Decodes a JPEG strip or tile from the current input buffer offset.
   Image? _decodeJpegTile(InputBuffer p, int byteCount) {
     var data = p.toUint8List(0, byteCount);
@@ -840,13 +877,17 @@ class TiffImage {
     }
     // Old-style JPEG keeps box upsampling for compatibility.
     final fancyUpsampling = compression != TiffCompression.oldJpeg;
-    return JpegDecoder(
-            maxPixels: tileWidth * tileHeight, fancyUpsampling: fancyUpsampling)
-        .decode(data);
+    final colorMode = _jpegColorMode();
+    return guardDecode(() => (JpegData()
+          ..maxPixels = tileWidth * tileHeight
+          ..fancyUpsampling = fancyUpsampling
+          ..declaredColorMode = colorMode)
+        .decodeImage(data));
   }
 
   // Decodes planar-separated JPEG strips or tiles, where each component plane
-  // is encoded independently as a single-component JPEG stream.
+  // is encoded independently as a single-component JPEG stream. The chroma
+  // planes of YCbCr images are subsampled.
   void _decodePlanarJpeg(InputBuffer p, Image image) {
     final offsets = tileOffsets;
     final counts = tileByteCounts;
@@ -856,26 +897,43 @@ class TiffImage {
     final tilesPerPlane = tilesX * tilesY;
     final isCmyk =
         photometricType == TiffPhotometricType.cmyk && samplesPerPixel == 4;
+    final isYCbCr = photometricType == TiffPhotometricType.yCbCr &&
+        samplesPerPixel == 3 &&
+        image.format == Format.uint8 &&
+        image.numChannels == 3;
     final isDirect = !isCmyk &&
         image.format == Format.uint8 &&
         image.numChannels == samplesPerPixel &&
         (photometricType == TiffPhotometricType.rgb ||
             photometricType == TiffPhotometricType.blackIsZero ||
             photometricType == TiffPhotometricType.whiteIsZero);
-    if (!isCmyk && !isDirect) {
-      throw ImageException('Unsupported planar JPEG color mode');
+    if (!isCmyk && !isYCbCr && !isDirect) {
+      throw ImageException('Unsupported planar JPEG: photometric '
+          '${photometricType.name}, $samplesPerPixel samples');
+    }
+    final subH = isYCbCr ? chromaSubH : 1;
+    final subV = isYCbCr ? chromaSubV : 1;
+    if (!_validChromaSub(subH) || !_validChromaSub(subV)) {
+      throw ImageException('Invalid YCbCrSubSampling: $subH x $subV');
     }
 
     final planes = <Uint8List>[];
     final target = isDirect ? image.data!.toUint8List() : null;
-    final destStride = isDirect ? image.data!.rowStride : width;
     final destChannels = isDirect ? image.numChannels : 1;
     final invertWhite = photometricType == TiffPhotometricType.whiteIsZero;
     for (var plane = 0; plane < samplesPerPixel; ++plane) {
-      final dest = target ?? Uint8List(width * height);
+      // The size of a sample of this plane in pixels.
+      final sh = plane > 0 ? subH : 1;
+      final sv = plane > 0 ? subV : 1;
+      final planeWidth = (width + sh - 1) ~/ sh;
+      final planeHeight = (height + sv - 1) ~/ sv;
+      final planeTileWidth = (tileWidth + sh - 1) ~/ sh;
+      final planeTileHeight = (tileHeight + sv - 1) ~/ sv;
+      final dest = target ?? Uint8List(planeWidth * planeHeight);
       if (!isDirect) {
         planes.add(dest);
       }
+      final destStride = isDirect ? image.data!.rowStride : planeWidth;
       final destChannel = isDirect ? plane : 0;
       for (var tileY = 0, ti = 0; tileY < tilesY; ++tileY) {
         for (var tileX = 0; tileX < tilesX; ++tileX, ++ti) {
@@ -890,10 +948,11 @@ class TiffImage {
           if (tile == null) {
             continue;
           }
-          final outX = tileX * tileWidth;
-          final outY = tileY * tileHeight;
-          final copyW = min(tile.width, min(tileWidth, width - outX));
-          final copyH = min(tile.height, min(tileHeight, height - outY));
+          final outX = tileX * tileWidth ~/ sh;
+          final outY = tileY * tileHeight ~/ sv;
+          final copyW = min(tile.width, min(planeTileWidth, planeWidth - outX));
+          final copyH =
+              min(tile.height, min(planeTileHeight, planeHeight - outY));
           final tileData = tile.data!.toUint8List();
           final tileStride = tile.data!.rowStride;
           final tileChannels = tile.numChannels;
@@ -928,8 +987,33 @@ class TiffImage {
           image.setPixelRgb(px, py, rgb[0], rgb[1], rgb[2]);
         }
       }
+    } else if (isYCbCr) {
+      final lum = planes[0];
+      final cbPlane = planes[1];
+      final crPlane = planes[2];
+      final chromaWidth = (width + subH - 1) ~/ subH;
+      final yc = _YCbCrToRgb(_yCbCrRef, _yCbCrLuma);
+      final out = image.data!.toUint8List();
+      final stride = image.data!.rowStride;
+      for (var py = 0; py < height; ++py) {
+        final chromaRow = (py ~/ subV) * chromaWidth;
+        var li = py * width;
+        var di = py * stride;
+        for (var px = 0; px < width; ++px, ++li, di += 3) {
+          final ci = chromaRow + px ~/ subH;
+          final cb = (cbPlane[ci] - yc.cbBlack) * yc.cbScale;
+          final cr = (crPlane[ci] - yc.crBlack) * yc.crScale;
+          final l = (lum[li] - yc.yBlack) * yc.yScale;
+          out[di] = (l + yc.crToR * cr).round().clamp(0, 255);
+          out[di + 1] =
+              (l - yc.cbToG * cb - yc.crToG * cr).round().clamp(0, 255);
+          out[di + 2] = (l + yc.cbToB * cb).round().clamp(0, 255);
+        }
+      }
     }
   }
+
+  static bool _validChromaSub(int s) => s == 1 || s == 2 || s == 4;
 
   // Gets the parsed JPEG table segments from the JPEGTables tag.
   Uint8List? _getJpegTableData() {
@@ -946,7 +1030,9 @@ class TiffImage {
     return _jpegTableData;
   }
 
-  // Parses a JPEGTables stream (SOI, table segments, EOI).
+  // Parses a JPEGTables stream (SOI, table segments, EOI). If the stream ends
+  // without an EOI, or with a damaged segment, the segments before it are
+  // used.
   static Uint8List? _parseJpegTables(Uint8List tables) {
     if (tables.length < 4 || tables[0] != 0xff || tables[1] != 0xd8) {
       return null;
@@ -955,7 +1041,7 @@ class TiffImage {
     var pos = 2;
     while (pos + 1 < tables.length) {
       if (tables[pos] != 0xff) {
-        return null;
+        break;
       }
       final markerStart = pos;
       var markerPos = pos + 1;
@@ -963,26 +1049,28 @@ class TiffImage {
         markerPos++;
       }
       if (markerPos >= tables.length) {
-        return null;
+        break;
       }
       final marker = tables[markerPos];
       if (marker == 0xd9) {
-        return Uint8List.sublistView(tables, 2, markerStart);
+        break;
       }
       if (marker == 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
         pos = markerPos + 1;
         continue;
       }
       if (markerPos + 2 >= tables.length) {
-        return null;
+        pos = markerStart;
+        break;
       }
       final length = (tables[markerPos + 1] << 8) | tables[markerPos + 2];
       if (length < 2 || markerPos + 1 + length > tables.length) {
-        return null;
+        pos = markerStart;
+        break;
       }
       pos = markerPos + 1 + length;
     }
-    return null;
+    return pos > 2 ? Uint8List.sublistView(tables, 2, pos) : null;
   }
 
   // Builds a complete JPEG stream for a TIFF JPEG strip or tile. New-style
@@ -1147,25 +1235,17 @@ class TiffImage {
       throw ImageException('Unsupported Compression Type: $compression');
     }
 
-    // ReferenceBlackWhite maps the stored codes to Y in [0, 255] and
-    // Cb, Cr in [-127, 127]; the luma coefficients give the RGB weights.
-    final ref = _yCbCrRef;
-    final yBlack = ref[0];
-    final cbBlack = ref[2];
-    final crBlack = ref[4];
-    final yRange = ref[1] - ref[0];
-    final cbRange = ref[3] - ref[2];
-    final crRange = ref[5] - ref[4];
-    final yScale = 255 / (yRange != 0 ? yRange : 1);
-    final cbScale = 127 / (cbRange != 0 ? cbRange : 1);
-    final crScale = 127 / (crRange != 0 ? crRange : 1);
-    final lumaRed = _yCbCrLuma[0];
-    final lumaGreen = _yCbCrLuma[1];
-    final lumaBlue = _yCbCrLuma[2];
-    final crToR = 2 - 2 * lumaRed;
-    final cbToB = 2 - 2 * lumaBlue;
-    final cbToG = lumaBlue * cbToB / lumaGreen;
-    final crToG = lumaRed * crToR / lumaGreen;
+    final yc = _YCbCrToRgb(_yCbCrRef, _yCbCrLuma);
+    final yBlack = yc.yBlack;
+    final cbBlack = yc.cbBlack;
+    final crBlack = yc.crBlack;
+    final yScale = yc.yScale;
+    final cbScale = yc.cbScale;
+    final crScale = yc.crScale;
+    final crToR = yc.crToR;
+    final cbToB = yc.cbToB;
+    final cbToG = yc.cbToG;
+    final crToG = yc.crToG;
 
     final dataSize = data.length;
     var di = 0;
@@ -1248,6 +1328,53 @@ class TiffImage {
 }
 
 enum TiffFormat { invalid, uint, int, float }
+
+// The YCbCr to RGB conversion of a TIFF. ReferenceBlackWhite [ref] maps the
+// stored codes to Y in [0, 255] and Cb, Cr in [-127, 127]; the [luma]
+// coefficients give the RGB weights.
+class _YCbCrToRgb {
+  final double yBlack;
+  final double cbBlack;
+  final double crBlack;
+  final double yScale;
+  final double cbScale;
+  final double crScale;
+  final double crToR;
+  final double cbToB;
+  final double cbToG;
+  final double crToG;
+
+  factory _YCbCrToRgb(List<double> ref, List<double> luma) {
+    final yRange = ref[1] - ref[0];
+    final cbRange = ref[3] - ref[2];
+    final crRange = ref[5] - ref[4];
+    final crToR = 2 - 2 * luma[0];
+    final cbToB = 2 - 2 * luma[2];
+    return _YCbCrToRgb._(
+        ref[0],
+        ref[2],
+        ref[4],
+        255 / (yRange != 0 ? yRange : 1),
+        127 / (cbRange != 0 ? cbRange : 1),
+        127 / (crRange != 0 ? crRange : 1),
+        crToR,
+        cbToB,
+        luma[2] * cbToB / luma[1],
+        luma[0] * crToR / luma[1]);
+  }
+
+  _YCbCrToRgb._(
+      this.yBlack,
+      this.cbBlack,
+      this.crBlack,
+      this.yScale,
+      this.cbScale,
+      this.crScale,
+      this.crToR,
+      this.cbToB,
+      this.cbToG,
+      this.crToG);
+}
 
 enum TiffPhotometricType {
   whiteIsZero, // = 0

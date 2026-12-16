@@ -62,8 +62,16 @@ class JpegData {
   /// When false, component samples are replicated in boxes instead.
   bool fancyUpsampling = true;
 
+  /// The color space of the samples as a container such as TIFF declares it,
+  /// used instead of guessing from the component identifiers. See
+  /// [getJpegColorMode].
+  JpegColorMode? declaredColorMode;
+
   late InputBuffer input;
   late JpegJfif jfif;
+
+  /// Whether the image has a JFIF marker, which sets [jfif].
+  bool hasJfif = false;
   JpegAdobe? adobe;
   JpegFrame? frame;
   int? resetInterval;
@@ -215,6 +223,11 @@ class JpegData {
 
   /// The height of the decoded image, [height] divided by [scale].
   int get scaledHeight => (height! + scale - 1) ~/ scale;
+
+  /// The color mode of the frame's components, or null if it's unsupported.
+  JpegColorMode? get colorMode =>
+      getJpegColorMode(frame?.componentsOrder, adobe,
+          declared: declaredColorMode, jfif: hasJfif);
 
   Image getImage() => getImageFromJpeg(this);
 
@@ -394,6 +407,7 @@ class JpegData {
           appData[2] == 0x49 &&
           appData[3] == 0x46 &&
           appData[4] == 0) {
+        hasJfif = true;
         jfif = JpegJfif()
           ..majorVersion = appData[5]
           ..minorVersion = appData[6]
@@ -573,7 +587,7 @@ class JpegData {
     }
 
     final f = frame!;
-    final colorMode = getJpegColorMode(f.componentsOrder, adobe);
+    final colorMode = this.colorMode;
     if (colorMode == null) {
       throw ImageException(
           'Unsupported color mode (${f.components.length} components)');
@@ -779,6 +793,7 @@ class JpegData {
       ..maxPixels = maxPixels
       ..scale = scale
       ..fancyUpsampling = fancyUpsampling
+      ..declaredColorMode = declaredColorMode
       ..read(bytes);
     return jpeg.getImage();
   }
