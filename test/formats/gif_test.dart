@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:image/image.dart';
 import 'package:test/test.dart';
 
@@ -28,6 +29,28 @@ void main() {
                 reason: '$format $numChannels');
           }
         }
+      });
+
+      test('no color table', () {
+        // 3x1 GIF89a with neither a global nor a local color table, which
+        // the spec allows. The pixel indices are 0, 1 and 2.
+        final bytes = Uint8List.fromList([
+          0x47, 0x49, 0x46, 0x38, 0x39, 0x61, // GIF89a
+          0x03, 0x00, 0x01, 0x00, // 3x1
+          0x00, 0x00, 0x00, // no global color table
+          0x21, 0xf9, 0x04, 0x04, 0x0a, 0x00, 0x00, 0x00, // graphics control
+          0x2c, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x01, 0x00,
+          0x00, // no local color table
+          0x02, 0x02, 0x44, 0x54, 0x00, // LZW data
+          0x3b, // trailer
+        ]);
+        final image = decodeGif(bytes)!;
+        expect(image.width, equals(3));
+        expect(image.height, equals(1));
+        // Decoded with the default grayscale palette.
+        expect(image.getPixel(0, 0).r, equals(0));
+        expect(image.getPixel(1, 0).r, equals(85));
+        expect(image.getPixel(2, 0).r, equals(170));
       });
 
       test('bounce', () async {
