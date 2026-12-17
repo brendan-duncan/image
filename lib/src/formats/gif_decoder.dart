@@ -404,9 +404,11 @@ class GifDecoder extends Decoder {
       return null;
     }
 
-    final colorMap = (gifImage.colorMap != null)
-        ? gifImage.colorMap!
-        : info!.globalColorMap!;
+    // A GIF may have neither a local nor a global color table. The spec
+    // leaves the choice of colors to the decoder in that case, so fall
+    // back to a grayscale palette instead of failing.
+    final colorMap =
+        gifImage.colorMap ?? info!.globalColorMap ?? _defaultColorMap();
 
     _pixelCount = width * height;
 
@@ -440,6 +442,21 @@ class GifDecoder extends Decoder {
     }
 
     return image;
+  }
+
+  GifColorMap _defaultColorMap() {
+    final bits =
+        _bitsPerPixel < 1 ? 1 : (_bitsPerPixel > 8 ? 8 : _bitsPerPixel);
+    final numColors = 1 << bits;
+    final colorMap = GifColorMap(numColors);
+    for (var i = 0; i < numColors; ++i) {
+      final value = numColors == 1 ? 0 : (i * 255 / (numColors - 1)).round();
+      colorMap.setColor(i, value, value, value);
+    }
+    if (_transparentFlag != 0) {
+      colorMap.transparent = _transparent;
+    }
+    return colorMap;
   }
 
   void _updateImage(Image image, int y, GifColorMap? colorMap, Uint8List line) {
