@@ -5,6 +5,22 @@ import '../_test_util.dart';
 
 void main() {
   group('Transform', () {
+    test('rounded square crop preserves palette colors and alpha', () {
+      final source =
+          Image(width: 12, height: 8, numChannels: 4, withPalette: true);
+      source.palette!.setRgba(1, 42, 100, 200, 180);
+      for (final pixel in source) {
+        pixel.index = 1;
+      }
+
+      final cropped = copyResizeCropSquare(source, size: 16, radius: 8);
+
+      final center = cropped.getPixel(8, 8);
+      expect([center.r, center.g, center.b, center.a], [42, 100, 200, 180]);
+      expect(cropped.getPixel(0, 0).a, 0);
+      expect(source.hasPalette, isTrue);
+    });
+
     test('copyResizeCropSquare', () async {
       final i0 = await (Command()
             ..decodePngFile('test/_data/png/buck_24.png')
