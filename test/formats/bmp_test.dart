@@ -45,6 +45,61 @@ void main() {
         expect(() => decodeImage(notBmp), returnsNormally);
       });
 
+      // Issue #517: valid RLE BMPs from the Bitmap Test Suite failed to
+      // decode. The decoder treated compressed rows as uncompressed.
+      test('decodes BI_RLE8 encoded and absolute runs', () {
+        final bmp = _rleBmp(
+          width: 4,
+          height: 2,
+          bitsPerPixel: 8,
+          compression: 1,
+          palette: [
+            [0, 0, 0],
+            [255, 0, 0],
+            [0, 255, 0],
+          ],
+          data: [
+            4, 1, 0, 0, // bottom row: four red pixels
+            0, 3, 2, 1, 2, 0, // top row absolute: green, red, green, pad
+            0, 1,
+          ],
+        );
+        final image = decodeBmp(Uint8List.fromList(bmp))!;
+        expect(image.width, 4);
+        expect(image.height, 2);
+        for (var x = 0; x < 4; ++x) {
+          expect([image.getPixel(x, 1).r, image.getPixel(x, 1).g], [255, 0]);
+        }
+        expect([image.getPixel(0, 0).r, image.getPixel(0, 0).g], [0, 255]);
+        expect([image.getPixel(1, 0).r, image.getPixel(1, 0).g], [255, 0]);
+        expect([image.getPixel(2, 0).r, image.getPixel(2, 0).g], [0, 255]);
+      });
+
+      test('decodes BI_RLE4 runs and a delta skip', () {
+        final bmp = _rleBmp(
+          width: 4,
+          height: 2,
+          bitsPerPixel: 4,
+          compression: 2,
+          palette: [
+            [0, 0, 0],
+            [0, 0, 255],
+            [255, 255, 0],
+          ],
+          data: [
+            4, 0x11, 0, 0, // bottom row: four blue pixels
+            0, 2, 1, 0, // delta right 1, up 0 on the top row
+            2, 0x22, // two yellow pixels
+            0, 1,
+          ],
+        );
+        final image = decodeBmp(Uint8List.fromList(bmp))!;
+        expect([image.getPixel(0, 1).b, image.getPixel(3, 1).b], [255, 255]);
+        expect([image.getPixel(0, 0).r, image.getPixel(0, 0).g], [0, 0]);
+        expect([image.getPixel(1, 0).r, image.getPixel(1, 0).g], [255, 255]);
+        expect([image.getPixel(2, 0).r, image.getPixel(2, 0).g], [255, 255]);
+      });
+
       test('encodes 24-bit RGB as BI_RGB with padded BGR rows', () {
         final image = Image(width: 2, height: 2)
           ..setPixelRgb(0, 0, 1, 2, 3)
@@ -130,4 +185,51 @@ void main() {
       }
     });
   });
+}
+
+List<int> _rleBmp({
+  required int width,
+  required int height,
+  required int bitsPerPixel,
+  required int compression,
+  required List<List<int>> palette,
+  required List<int> data,
+}) {
+  final paletteBytes = palette.length * 4;
+  final offset = 14 + 40 + paletteBytes;
+  final fileSize = offset + data.length;
+  final out = BytesBuilder();
+  void u16(int v) {
+    out.add([v & 0xff, (v >> 8) & 0xff]);
+  }
+
+  void u32(int v) {
+    out.add([
+      v & 0xff,
+      (v >> 8) & 0xff,
+      (v >> 16) & 0xff,
+      (v >> 24) & 0xff,
+    ]);
+  }
+
+  out.add([0x42, 0x4d]);
+  u32(fileSize);
+  u32(0);
+  u32(offset);
+  u32(40);
+  u32(width);
+  u32(height);
+  u16(1);
+  u16(bitsPerPixel);
+  u32(compression);
+  u32(data.length);
+  u32(0);
+  u32(0);
+  u32(palette.length);
+  u32(0);
+  for (final c in palette) {
+    out.add([c[2], c[1], c[0], 0]);
+  }
+  out.add(data);
+  return out.takeBytes();
 }

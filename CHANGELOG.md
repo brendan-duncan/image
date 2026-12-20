@@ -1,5 +1,6 @@
 # 4.13.2
 
+* Decode BMP BI_RLE8 and BI_RLE4 images.
 * Fix JPEG encoding of grayscale and grayscale-alpha images.
 * Fix JPEG encoding of images with a 16 bit or float palette.
 * Fix TIFF encoding keeping stale tile and layout tags from the source EXIF, which macOS rejected.

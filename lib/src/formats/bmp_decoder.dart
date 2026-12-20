@@ -71,9 +71,14 @@ class BmpDecoder extends Decoder {
 
     checkPixels(inf.width, inf.height, maxPixels);
     final bpp = inf.bitsPerPixel;
-    final rowStride = ((inf.width * bpp + 31) ~/ 32) * 4;
-    if (rowStride * inf.height > _input.length) {
-      throw ImageException('Truncated BMP data');
+    final rle = inf.compression == BmpCompression.rle8 ||
+        inf.compression == BmpCompression.rle4;
+    // RLE rows are packed, so the uncompressed stride is not a size check.
+    if (!rle) {
+      final rowStride = ((inf.width * bpp + 31) ~/ 32) * 4;
+      if (rowStride * inf.height > _input.length) {
+        throw ImageException('Truncated BMP data');
+      }
     }
     final nc = forceRgba
         ? 4
@@ -110,6 +115,12 @@ class BmpDecoder extends Decoder {
         numChannels: nc,
         palette: palette);
 
+    if (rle) {
+      _decodeRle(inf, image);
+      return image;
+    }
+
+    final rowStride = ((inf.width * bpp + 31) ~/ 32) * 4;
     for (var y = image.height - 1; y >= 0; --y) {
       final line = inf.readBottomUp ? y : image.height - 1 - y;
       final row = _input.readBytes(rowStride);
@@ -137,6 +148,105 @@ class BmpDecoder extends Decoder {
     }
 
     return image;
+  }
+
+  int _readRleByte() {
+    if (_input.isEOS) {
+      throw ImageException('Truncated BMP data');
+    }
+    return _input.readByte();
+  }
+
+  void _setBmpPixel(BmpInfo inf, Image image, int x, int y, int index) {
+    if (x < 0 || y < 0 || x >= image.width || y >= image.height) {
+      return;
+    }
+    final line = inf.readBottomUp ? image.height - 1 - y : y;
+    final p = image.getPixel(x, line);
+    if (forceRgba && inf.palette != null) {
+      p.setRgba(inf.palette!.getRed(index), inf.palette!.getGreen(index),
+          inf.palette!.getBlue(index), inf.palette!.getAlpha(index));
+    } else {
+      p.setRgba(index, 0, 0, 0);
+    }
+  }
+
+  /// Decode BI_RLE8 or BI_RLE4 pixel data into [image].
+  ///
+  /// The first encoded row is the bottom of the image when the height is
+  /// positive, matching uncompressed BMP storage.
+  void _decodeRle(BmpInfo inf, Image image) {
+    if (inf.palette == null) {
+      throw ImageException('BMP RLE data requires a palette');
+    }
+    if (inf.compression == BmpCompression.rle8 && inf.bitsPerPixel != 8) {
+      throw ImageException('Unsupported bitsPerPixel (${inf.bitsPerPixel}) or'
+          ' compression (${inf.compression}).');
+    }
+    if (inf.compression == BmpCompression.rle4 && inf.bitsPerPixel != 4) {
+      throw ImageException('Unsupported bitsPerPixel (${inf.bitsPerPixel}) or'
+          ' compression (${inf.compression}).');
+    }
+
+    final rle4 = inf.compression == BmpCompression.rle4;
+    var x = 0;
+    var y = 0;
+    while (!_input.isEOS) {
+      final count = _readRleByte();
+      if (count != 0) {
+        final value = _readRleByte();
+        if (rle4) {
+          final hi = (value >> 4) & 0xf;
+          final lo = value & 0xf;
+          for (var i = 0; i < count; ++i) {
+            _setBmpPixel(inf, image, x, y, (i & 1) == 0 ? hi : lo);
+            x++;
+          }
+        } else {
+          for (var i = 0; i < count; ++i) {
+            _setBmpPixel(inf, image, x, y, value);
+            x++;
+          }
+        }
+        continue;
+      }
+
+      final op = _readRleByte();
+      if (op == 0) {
+        x = 0;
+        y++;
+      } else if (op == 1) {
+        break;
+      } else if (op == 2) {
+        x += _readRleByte();
+        y += _readRleByte();
+      } else if (rle4) {
+        var i = 0;
+        while (i < op) {
+          final value = _readRleByte();
+          _setBmpPixel(inf, image, x, y, (value >> 4) & 0xf);
+          x++;
+          i++;
+          if (i < op) {
+            _setBmpPixel(inf, image, x, y, value & 0xf);
+            x++;
+            i++;
+          }
+        }
+        final nbytes = (op + 1) >> 1;
+        if ((nbytes & 1) != 0) {
+          _readRleByte();
+        }
+      } else {
+        for (var i = 0; i < op; ++i) {
+          _setBmpPixel(inf, image, x, y, _readRleByte());
+          x++;
+        }
+        if ((op & 1) != 0) {
+          _readRleByte();
+        }
+      }
+    }
   }
 
   /// Decode the file and extract a single image from it. If the file is
