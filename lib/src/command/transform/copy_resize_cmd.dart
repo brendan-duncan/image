@@ -10,6 +10,7 @@ class CopyResizeCmd extends Command {
   Color? backgroundColor;
   Interpolation interpolation;
   bool linearBlend;
+  bool proportionalResize;
 
   CopyResizeCmd(Command? input,
       {this.width,
@@ -17,7 +18,8 @@ class CopyResizeCmd extends Command {
       this.maintainAspect,
       this.backgroundColor,
       this.interpolation = Interpolation.nearest,
-      this.linearBlend = false})
+      this.linearBlend = false,
+      this.proportionalResize = true})
       : super(input);
 
   @override
@@ -30,7 +32,8 @@ class CopyResizeCmd extends Command {
             maintainAspect: maintainAspect,
             backgroundColor: backgroundColor,
             interpolation: interpolation,
-            linearBlend: linearBlend)
+            linearBlend: linearBlend,
+            proportionalResize: proportionalResize)
         : null;
   }
 }

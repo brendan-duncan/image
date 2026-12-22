@@ -57,7 +57,8 @@ methods for most of these functions.
 ```dart
 Image copyResize(Image src, {int? width, int? height, bool? maintainAspect,
     Color? backgroundColor, Interpolation interpolation = Interpolation.nearest,
-    bool linearBlend = false})
+    bool linearBlend = false,
+    bool proportionalResize = true})
 ```
 
 Returns a resized copy of `src`.
@@ -70,6 +71,9 @@ Returns a resized copy of `src`.
   left at zero: transparent if the image has an alpha channel, black otherwise.
 * Giving neither throws an `ImageException`. A `width` or `height` of 0 or less is treated as
   not given.
+* If the frames have different sizes, such as those of an icon, `width` and `height` are the size of
+  the largest frame and the others are scaled by the same amount. Pass `proportionalResize: false` to
+  resize every frame to the same size.
 * If the image has an EXIF orientation, it's applied while resizing, and the result has no
   orientation tag. `width` and `height` refer to the image as it's displayed (after the
   orientation is applied).
@@ -98,7 +102,8 @@ final thumb = img.copyResize(image,
 ```dart
 Image resize(Image src, {int? width, int? height, bool? maintainAspect,
     Color? backgroundColor, Interpolation interpolation = Interpolation.nearest,
-    bool linearBlend = false})
+    bool linearBlend = false,
+    bool proportionalResize = true})
 ```
 
 Takes the same arguments as `copyResize` and produces the same result, but reuses the memory of

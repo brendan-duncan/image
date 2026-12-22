@@ -2,6 +2,9 @@
 
 * Decode BMP BI_RLE8 and BI_RLE4 images.
 * Decode GIFs that have no color table, using a grayscale palette.
+* Fix `copyResize` and `resize` of icons: frames of different sizes are scaled by the same amount, or to one size with `proportionalResize: false`.
+* `encodePng` writes the largest size of a decoded icon, instead of an animation of its sizes.
+* Fix EXIF sub-directories written without the offset that ends them, which some readers report as corrupt.
 * Fix JPEG encoding of grayscale and grayscale-alpha images.
 * Fix JPEG encoding of images with a 16 bit or float palette.
 * Fix GIF encoding and `quantize` turning grayscale images red and giving grayscale-alpha images wrong gray levels.

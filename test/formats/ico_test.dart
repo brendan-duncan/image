@@ -15,6 +15,21 @@ const _expectedLargest = <String, List<int>>{
 void main() {
   group('Format', () {
     group('ico', () {
+      test('encodePng writes the largest size', () {
+        final sizes = [16, 48, 32]
+            .map((s) => Image(width: s, height: s)..clear(ColorRgb8(s, 0, 0)))
+            .toList();
+        final icon = decodeIco(IcoEncoder().encodeImages(sizes))!;
+        expect(icon.numFrames, 3);
+        final png = decodePng(encodePng(icon))!;
+        expect([png.numFrames, png.width, png.getPixel(0, 0).r], [1, 48, 48]);
+
+        // Frames of one size are still an animation.
+        final animation = Image(width: 8, height: 8)
+          ..addFrame(Image(width: 8, height: 8));
+        expect(decodePng(encodePng(animation))!.numFrames, 2);
+      });
+
       test('encode palette', () async {
         var img = await decodePngFile('test/_data/png/buck_8.png');
         img = copyResize(img!, width: 256);

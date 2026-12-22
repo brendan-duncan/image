@@ -462,7 +462,7 @@ An ICO file holds the same icon at several sizes. `decodeIco` decodes them all a
 returned image (frames may have different sizes); pass `frame` to get one size, or use
 `IcoDecoder().decodeImageLargest(bytes)` to get the biggest. Each frame of the image you encode is
 written as one icon size, PNG compressed. Icons can be at most 256 × 256; larger frames throw an
-`ImageException`.
+`ImageException`. `encodePng` writes only the largest size of a decoded icon with several sizes.
 
 ```dart
 final source = img.decodePng(bytes)!;

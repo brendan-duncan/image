@@ -8,6 +8,7 @@ import '../color/format.dart';
 import '../image/icc_profile.dart';
 import '../image/image.dart';
 import '../image/palette.dart';
+import '../util/_frame_sizes.dart';
 import '../util/neural_quantizer.dart';
 import '../util/output_buffer.dart';
 import '../util/quantizer.dart';
@@ -170,9 +171,18 @@ class PngEncoder extends Encoder {
   bool get supportsAnimation => true;
 
   /// Encode [image] to the PNG format.
+  ///
+  /// A [FrameType.sequence] image with frames of different sizes, such as a
+  /// decoded icon, isn't an animation, so only its largest frame is encoded.
   @override
   Uint8List encode(Image image, {bool singleFrame = false}) {
     checkEncode(image);
+    if (!singleFrame &&
+        image.frameType == FrameType.sequence &&
+        hasMixedFrameSizes(image)) {
+      image = largestFrame(image);
+      singleFrame = true;
+    }
     if (!image.hasAnimation || singleFrame) {
       start(1);
       addFrame(image);

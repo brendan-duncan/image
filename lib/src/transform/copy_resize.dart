@@ -1,9 +1,11 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import '../color/color.dart';
 import '../image/image.dart';
 import '../image/interpolation.dart';
 import '../util/_alpha_weight.dart';
+import '../util/_frame_sizes.dart';
 import '../util/_linear_rgb.dart';
 import '../util/image_exception.dart';
 import '_resize_bytes.dart';
@@ -12,6 +14,58 @@ import 'bake_orientation.dart';
 double _linear(
         double icc, double inc, double icn, double inn, double kx, double ky) =>
     icc + kx * (inc - icc + ky * (icc + inn - icn - inc)) + ky * (icn - icc);
+
+// The size of [frame] once its EXIF orientation is applied.
+(int, int) _bakedSize(Image frame) {
+  final orientation = frame.exif.imageIfd.orientation ?? 1;
+  return (
+    orientedWidth(frame, orientation),
+    orientedHeight(frame, orientation)
+  );
+}
+
+// copyResize for an image with frames of different sizes, resizing each frame
+// on its own.
+Image _resizeMixedFrames(Image src,
+    {required int? width,
+    required int? height,
+    required bool? maintainAspect,
+    required Color? backgroundColor,
+    required Interpolation interpolation,
+    required bool linearBlend,
+    required bool proportionalResize}) {
+  final (refWidth, refHeight) =
+      _bakedSize(proportionalResize ? largestFrame(src) : src);
+  if (height == null || height <= 0) {
+    height = (width! * (refHeight / refWidth)).round();
+  }
+  if (width == null || width <= 0) {
+    width = (height * (refWidth / refHeight)).round();
+  }
+
+  Image? firstFrame;
+  for (final frame in src.frames) {
+    var w = width;
+    var h = height;
+    if (proportionalResize) {
+      final (frameWidth, frameHeight) = _bakedSize(frame);
+      w = max(1, (width * frameWidth / refWidth).round());
+      h = max(1, (height * frameHeight / refHeight).round());
+    }
+    final dst = copyResize(
+        // The first frame holds all the others.
+        frame.numFrames > 1 ? Image.from(frame, noAnimation: true) : frame,
+        width: w,
+        height: h,
+        maintainAspect: maintainAspect,
+        backgroundColor: backgroundColor,
+        interpolation: interpolation,
+        linearBlend: linearBlend);
+    firstFrame?.addFrame(dst);
+    firstFrame ??= dst;
+  }
+  return firstFrame!;
+}
 
 /// Returns a resized copy of the [src] Image.
 /// If [height] isn't specified, then it will be determined by the aspect
@@ -28,15 +82,32 @@ double _linear(
 /// weight each pixel's color by its alpha where the blended pixels have
 /// different alpha, so the color of fully transparent pixels has no effect on
 /// visible pixels.
+///
+/// Frames can have different sizes, such as those of an icon. If
+/// [proportionalResize] is true, [width] and [height] are the size of the
+/// largest frame, and the other frames are scaled by the same amount.
+/// Otherwise every frame is resized to the same size.
 Image copyResize(Image src,
     {int? width,
     int? height,
     bool? maintainAspect,
     Color? backgroundColor,
     Interpolation interpolation = Interpolation.nearest,
-    bool linearBlend = false}) {
+    bool linearBlend = false,
+    bool proportionalResize = true}) {
   if (width == null && height == null) {
     throw ImageException('Invalid size');
+  }
+
+  if (hasMixedFrameSizes(src)) {
+    return _resizeMixedFrames(src,
+        width: width,
+        height: height,
+        maintainAspect: maintainAspect,
+        backgroundColor: backgroundColor,
+        interpolation: interpolation,
+        linearBlend: linearBlend,
+        proportionalResize: proportionalResize);
   }
 
   if (linearBlend &&

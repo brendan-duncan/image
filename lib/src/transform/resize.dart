@@ -5,6 +5,7 @@ import '../color/format.dart';
 import '../image/image.dart';
 import '../image/interpolation.dart';
 import '../image/pixel.dart';
+import '../util/_frame_sizes.dart';
 import '../util/_linear_rgb.dart';
 import '../util/image_exception.dart';
 import '_resize_bytes.dart';
@@ -20,15 +21,32 @@ import 'copy_resize.dart';
 /// light, which is slower but keeps fine bright details, such as text or
 /// highlights, from darkening as the image shrinks. It returns a new
 /// image, and has no effect with [Interpolation.nearest].
+///
+/// Frames can have different sizes, such as those of an icon. If
+/// [proportionalResize] is true, [width] and [height] are the size of the
+/// largest frame, and the other frames are scaled by the same amount.
+/// Otherwise every frame is resized to the same size.
 Image resize(Image src,
     {int? width,
     int? height,
     bool? maintainAspect,
     Color? backgroundColor,
     Interpolation interpolation = Interpolation.nearest,
-    bool linearBlend = false}) {
+    bool linearBlend = false,
+    bool proportionalResize = true}) {
   if (width == null && height == null) {
     throw ImageException('Invalid size');
+  }
+
+  if (hasMixedFrameSizes(src)) {
+    return copyResize(src,
+        width: width,
+        height: height,
+        maintainAspect: maintainAspect,
+        backgroundColor: backgroundColor,
+        interpolation: interpolation,
+        linearBlend: linearBlend,
+        proportionalResize: proportionalResize);
   }
 
   if (linearBlend &&
