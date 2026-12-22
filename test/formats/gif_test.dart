@@ -53,6 +53,39 @@ void main() {
         expect(image.getPixel(2, 0).r, equals(170));
       });
 
+      test('no color table uses the transparency of each frame', () {
+        // 3x1 frames with the pixel indices 0, 1 and 2.
+        const frame = [
+          0x2c, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x01, 0x00, 0x00, //
+          0x02, 0x02, 0x44, 0x54, 0x00,
+        ];
+        const comment = [0x21, 0xfe, 0x01, 0x41, 0x00];
+        List<int> control(int flags) =>
+            [0x21, 0xf9, 0x04, flags, 0x0a, 0x00, 0x01, 0x00];
+
+        // A comment can separate the graphics control from its frame.
+        for (final separator in [<int>[], comment]) {
+          for (final transparentFrame in [0, 1]) {
+            final bytes = Uint8List.fromList([
+              0x47, 0x49, 0x46, 0x38, 0x39, 0x61, // GIF89a
+              0x03, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00,
+              for (var i = 0; i < 2; ++i) ...[
+                ...control(i == transparentFrame ? 1 : 0),
+                ...separator,
+                ...frame,
+              ],
+              0x3b,
+            ]);
+            for (var i = 0; i < 2; ++i) {
+              final image = GifDecoder().decode(bytes, frame: i)!;
+              expect([for (final p in image) p.a],
+                  equals([255, if (i == transparentFrame) 0 else 255, 255]),
+                  reason: 'frame $i, transparent frame $transparentFrame');
+            }
+          }
+        }
+      });
+
       test('bounce', () async {
         final g1 = await decodeGifFile('test/_data/gif/bounce.gif');
         expect(g1, isNotNull);

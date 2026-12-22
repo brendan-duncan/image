@@ -1,6 +1,7 @@
 # 4.13.2
 
 * Decode BMP BI_RLE8 and BI_RLE4 images.
+* Decode GIFs that have no color table, using a grayscale palette.
 * Fix JPEG encoding of grayscale and grayscale-alpha images.
 * Fix JPEG encoding of images with a 16 bit or float palette.
 * Fix GIF encoding and `quantize` turning grayscale images red and giving grayscale-alpha images wrong gray levels.
@@ -26,6 +27,9 @@
 * Fix `convert` from 4 bit to 2 bit and to float overflowing the range.
 * `convert` maps the maximum and minimum of every integer format to those of the target.
 * Fix 8 bit BMP encoding declaring 255 palette colors instead of 256, so `decodeBmp` read white grayscale pixels as black.
+* Fix rounded `copyResizeCropSquare` of palette images getting wrong colors.
+* Fix TGA images with a top or right origin decoding flipped.
+* Fix `histogramEqualization` and `histogramStretch` color mode for images that aren't 8 bit.
 
 # 4.13.1
 
