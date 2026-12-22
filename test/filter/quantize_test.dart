@@ -127,6 +127,47 @@ void main() {
       expect(brightWhite / bright, greaterThan(0.75));
     });
 
+    test('quantize keeps grayscale images gray', () {
+      final images = <Image>[];
+      for (final format in [Format.uint8, Format.uint16]) {
+        for (final numChannels in [1, 2]) {
+          final src = Image(
+              width: 64, height: 64, format: format, numChannels: numChannels);
+          for (final p in src) {
+            p
+              ..r = p.x / 63 * src.maxChannelValue
+              ..a = src.maxChannelValue;
+          }
+          images.add(src);
+        }
+      }
+      // A palette can be grayscale too.
+      images.add(images.first.convert(withPalette: true));
+
+      for (final src in images) {
+        for (final method in [
+          QuantizeMethod.neuralNet,
+          QuantizeMethod.octree
+        ]) {
+          for (final dither in [
+            DitherKernel.none,
+            DitherKernel.floydSteinberg
+          ]) {
+            for (final p in quantize(src, method: method, dither: dither)) {
+              final gray = closeTo(p.x / 63 * 255, 8);
+              expect([p.r, p.g, p.b], everyElement(gray),
+                  reason: '$src $method $dither');
+            }
+          }
+        }
+      }
+    });
+
+    test('quantize keeps the frame index of grayscale frames', () {
+      final anim = Image(width: 4, height: 4, numChannels: 1)..addFrame();
+      expect(quantize(anim.frames[1]).frameIndex, equals(1));
+    });
+
     test('quantize preserves dimensions', () {
       final src = quadrantImage(32, 32);
       final result = quantize(src, numberOfColors: 8);

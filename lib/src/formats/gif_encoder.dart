@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import '../color/format.dart';
@@ -56,9 +57,13 @@ class GifEncoder extends Encoder {
   /// After the last frame has been added, [finish] is required to be called.
   /// Optional frame [duration] is in 1/100 sec.
   void addFrame(Image image, {int? duration}) {
-    // The quantizers and ditherer work with 8-bit channel values.
-    if (!image.hasPalette && image.format != Format.uint8) {
-      image = image.convert(format: Format.uint8, noAnimation: true);
+    // The quantizers and ditherer work with 8-bit red, green and blue values.
+    if (!image.hasPalette &&
+        (image.format != Format.uint8 || image.numChannels < 3)) {
+      image = image.convert(
+          format: Format.uint8,
+          numChannels: max(image.numChannels, 3),
+          noAnimation: true);
     }
 
     if (output == null) {

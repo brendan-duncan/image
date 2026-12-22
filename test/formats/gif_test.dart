@@ -269,6 +269,31 @@ void main() {
         expect(decoded.height, equals(16));
         expect(imagesAreEqual(decoded, resized), isTrue);
       });
+
+      test('encode grayscale images', () {
+        for (final format in [Format.uint8, Format.uint16]) {
+          for (final numChannels in [1, 2]) {
+            final src = Image(
+                width: 64,
+                height: 64,
+                format: format,
+                numChannels: numChannels);
+            for (final p in src) {
+              p
+                ..r = p.x / 63 * src.maxChannelValue
+                ..a = src.maxChannelValue;
+            }
+            for (final type in [QuantizerType.neural, QuantizerType.octree]) {
+              final gif = GifEncoder(quantizerType: type).encode(src);
+              for (final p in decodeGif(gif)!) {
+                final gray = closeTo(p.x / 63 * 255, 8);
+                expect([p.r, p.g, p.b], everyElement(gray),
+                    reason: '$src $type');
+              }
+            }
+          }
+        }
+      });
     });
 
     test('ditherStrength applies to every frame', () {
