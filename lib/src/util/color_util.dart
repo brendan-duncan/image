@@ -170,10 +170,11 @@ double linearToSrgb(num c) {
 
 /// Convert an HSL color to RGB, where h is specified in normalized degrees
 /// \[0, 1\] (where 1 is 360-degrees); s and l are in the range \[0, 1\].
-/// Returns a list \[r, g, b\] with values in the range \[0, 255\].
-void hslToRgb(num hue, num saturation, num lightness, List<int> rgb) {
+/// Returns a list \[r, g, b\] with values in the range \[0, [maxValue]\].
+void hslToRgb(num hue, num saturation, num lightness, List<int> rgb,
+    {num maxValue = 255}) {
   if (saturation == 0) {
-    final gray = (lightness * 255.0).toInt();
+    final gray = (lightness * maxValue).toInt();
     rgb[0] = gray;
     rgb[1] = gray;
     rgb[2] = gray;
@@ -208,9 +209,9 @@ void hslToRgb(num hue, num saturation, num lightness, List<int> rgb) {
   final g = hue2rgb(p, q, hue);
   final b = hue2rgb(p, q, hue - 1.0 / 3.0);
 
-  rgb[0] = (r * 255.0).round();
-  rgb[1] = (g * 255.0).round();
-  rgb[2] = (b * 255.0).round();
+  rgb[0] = (r * maxValue).round();
+  rgb[1] = (g * maxValue).round();
+  rgb[2] = (b * maxValue).round();
 }
 
 /// Convert an RGB color to HSV.

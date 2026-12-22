@@ -3,6 +3,7 @@ import 'dart:math';
 import '../color/channel.dart';
 import '../color/format.dart';
 import '../image/image.dart';
+import '../image/pixel.dart';
 import '../util/color_util.dart';
 import '../util/math_util.dart';
 
@@ -64,7 +65,7 @@ Image histogramEqualization(Image src,
       }
       final l = mode == HistogramEqualizeMode.grayscale
           ? p.luminance
-          : rgbToHsl(p.r, p.g, p.b)[2] * src.maxChannelValue;
+          : _pixelToHsl(p)[2] * src.maxChannelValue;
       H[l.round()]++;
       validPixelCounts++;
     }
@@ -159,7 +160,7 @@ Image histogramStretch(Image src,
       }
       final l = mode == HistogramEqualizeMode.grayscale
           ? p.luminance
-          : (rgbToHsl(p.r, p.g, p.b)[2] * src.maxChannelValue);
+          : (_pixelToHsl(p)[2] * src.maxChannelValue);
       H[l.round()]++;
       validPixelCounts++;
     }
@@ -235,7 +236,7 @@ void _applyHistogramTransform(Image frame, List<num> Hmap,
       }
     } else {
       // color mode
-      final hsl = rgbToHsl(p.r, p.g, p.b);
+      final hsl = _pixelToHsl(p);
       final oriLuminance = hsl[2].clamp(0, 1) * maxChannelValue;
       final baseIndex = min(oriLuminance.floor(), Hmap.length - 1);
       final frac = oriLuminance - baseIndex;
@@ -244,7 +245,8 @@ void _applyHistogramTransform(Image frame, List<num> Hmap,
           .round();
 
       final List<int> newRGB = [0, 0, 0];
-      hslToRgb(hsl[0], hsl[1], newl / maxChannelValue, newRGB);
+      hslToRgb(hsl[0], hsl[1], newl / maxChannelValue, newRGB,
+          maxValue: maxChannelValue);
 
       final msk = mask?.getPixel(p.x, p.y).getChannelNormalized(maskChannel);
       if (msk == null) {
@@ -261,3 +263,8 @@ void _applyHistogramTransform(Image frame, List<num> Hmap,
     }
   }
 }
+
+// [rgbToHsl] expects channels in the range [0, 255], so the pixel is scaled
+// through its normalized values to support any bit depth.
+List<num> _pixelToHsl(Pixel p) =>
+    rgbToHsl(p.rNormalized * 255, p.gNormalized * 255, p.bNormalized * 255);
