@@ -379,7 +379,7 @@ See [Transform Functions](transform.md).
 | `copyExpandCanvas({int? newWidth, int? newHeight, int? padding, ExpandCanvasPosition position = ExpandCanvasPosition.center, Color? backgroundColor, Image? toImage})` |
 | `copyFlip({required FlipDirection direction})` |
 | `copyRectify({required Point topLeft, required Point topRight, required Point bottomLeft, required Point bottomRight, Interpolation interpolation = Interpolation.nearest, bool linearBlend = false})` |
-| `copyResize({int? width, int? height, bool? maintainAspect, Color? backgroundColor, Interpolation interpolation = Interpolation.nearest, bool linearBlend = false})` |
+| `copyResize({int? width, int? height, bool? maintainAspect, Color? backgroundColor, Interpolation interpolation = Interpolation.nearest, bool linearBlend = false, bool proportionalResize = true})` |
 | `copyResizeCropSquare({required int size, num radius = 0, Interpolation interpolation = Interpolation.nearest, bool antialias = true, bool linearBlend = false})` |
 | `copyRotate({required num angle, Interpolation interpolation = Interpolation.nearest, bool linearBlend = false})` |
 | `flip({required FlipDirection direction})` |

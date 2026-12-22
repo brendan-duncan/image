@@ -74,5 +74,27 @@ void main() {
         expect(exif2.thumbnailIfd[i], equals(exif.thumbnailIfd[i]));
       }
     });
+
+    test('sub-directories end with a next IFD offset', () {
+      final exif = ExifData();
+      exif.exifIfd[0xA002] = IfdValueLong(3264);
+      exif.exifIfd[0x9286] = IfdValueUndefined.list(List.filled(10, 0x41));
+      final out = OutputBuffer();
+      exif.write(out);
+      final bytes = out.getBytes();
+
+      // Header, IFD0 with 1 entry, then the EXIF IFD with 2 entries, its next
+      // IFD offset and the 10 byte value.
+      const exifIfd = 8 + 2 + 12 + 4;
+      const next = exifIfd + 2 + 2 * 12;
+      expect(bytes.length, next + 4 + 10);
+      expect(exif.getDataSize(), bytes.length);
+      expect(bytes.sublist(next, next + 4), [0, 0, 0, 0]);
+      expect(bytes.sublist(next + 4), everyElement(0x41));
+
+      final back = ExifData.fromInputBuffer(InputBuffer(bytes));
+      expect(back.exifIfd[0xA002]!.toInt(), 3264);
+      expect(back.exifIfd[0x9286]!.toData(), List.filled(10, 0x41));
+    });
   });
 }

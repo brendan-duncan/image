@@ -6,6 +6,61 @@ import '../_test_util.dart';
 
 void main() {
   group('Transform', () {
+    group('frames of different sizes', () {
+      // Each frame has its own solid color.
+      Image icon(List<(int, int)> sizes) {
+        Image? image;
+        for (final (i, (w, h)) in sizes.indexed) {
+          final frame = Image(width: w, height: h)
+            ..clear(ColorRgb8(50 + i * 50, 0, 0));
+          image?.addFrame(frame);
+          image ??= frame;
+        }
+        return image!;
+      }
+
+      List<(int, int)> sizesOf(Image image) =>
+          [for (final f in image.frames) (f.width, f.height)];
+
+      for (final interpolation in Interpolation.values) {
+        for (final (name, fn) in [
+          ('copyResize', copyResize),
+          ('resize', resize),
+        ]) {
+          test('$name ${interpolation.name}', () {
+            final src = icon([(48, 48), (16, 16), (96, 48), (32, 32)]);
+            final out = fn(src, width: 192, interpolation: interpolation);
+            // The largest frame, 96x48, gets the requested width.
+            expect(sizesOf(out), [(96, 96), (32, 32), (192, 96), (64, 64)]);
+            for (final (i, frame) in out.frames.indexed) {
+              expect(frame.frameIndex, i);
+              expect(frame.every((p) => p.r == 50 + i * 50), isTrue);
+            }
+            expect(sizesOf(src), [(48, 48), (16, 16), (96, 48), (32, 32)]);
+          });
+        }
+      }
+
+      test('proportionalResize: false', () {
+        final out = copyResize(icon([(48, 48), (16, 16)]),
+            width: 32, proportionalResize: false);
+        expect(sizesOf(out), [(32, 32), (32, 32)]);
+      });
+
+      test('frames keep at least one pixel', () {
+        final out = copyResize(icon([(256, 256), (16, 16)]), width: 4);
+        expect(sizesOf(out), [(4, 4), (1, 1)]);
+      });
+
+      test('maintainAspect', () {
+        final out = copyResize(icon([(16, 16), (32, 32)]),
+            width: 64, height: 32, maintainAspect: true);
+        expect(sizesOf(out), [(32, 16), (64, 32)]);
+        expect(out.frames[1].getPixel(0, 0).r, 0);
+        expect(out.frames[1].getPixel(32, 16).r, 100);
+      });
+    });
+
     test('copyResize nearest', () {
       final img = decodePng(
         File('test/_data/png/buck_24.png').readAsBytesSync(),

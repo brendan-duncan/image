@@ -45,7 +45,7 @@ class IfdDirectory {
     // storage for sub-ifd blocks
     for (var subName in sub.keys) {
       final subIfd = sub[subName];
-      var subSize = 2 + (12 * subIfd.values.length);
+      var subSize = 2 + (12 * subIfd.values.length) + 4;
       for (var value in subIfd.values) {
         final dataSize = value.dataSize;
         if (dataSize > 4) {

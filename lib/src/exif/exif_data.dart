@@ -174,7 +174,7 @@ class ExifData extends IfdContainer {
       for (final subName in ifd.sub.keys) {
         final subIfd = ifd.sub[subName];
         offsets['$name.$subName'] = dataOffset;
-        int subSize = 2 + (12 * subIfd.values.length);
+        int subSize = 2 + (12 * subIfd.values.length) + 4;
         for (final value in subIfd.values) {
           final dataSize = value.dataSize;
           if (dataSize > 4) {
@@ -229,8 +229,10 @@ class ExifData extends IfdContainer {
       for (final subName in ifd.sub.keys) {
         final subIfd = ifd.sub[subName];
         final subOffset = offsets['$name.$subName']!;
-        final dataOffset = subOffset + 2 + (12 * subIfd.values.length);
+        final dataOffset = subOffset + 2 + (12 * subIfd.values.length) + 4;
         _writeDirectory(out, subIfd, dataOffset);
+        // Every IFD ends with the offset of the next one; sub-IFDs have none.
+        out.writeUint32(0);
         _writeDirectoryLargeValues(out, subIfd);
       }
     }

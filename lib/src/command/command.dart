@@ -1237,14 +1237,16 @@ class Command {
       bool? maintainAspect,
       Color? backgroundColor,
       Interpolation interpolation = Interpolation.nearest,
-      bool linearBlend = false}) {
+      bool linearBlend = false,
+      bool proportionalResize = true}) {
     subCommand = CopyResizeCmd(subCommand,
         width: width,
         height: height,
         maintainAspect: maintainAspect,
         backgroundColor: backgroundColor,
         interpolation: interpolation,
-        linearBlend: linearBlend);
+        linearBlend: linearBlend,
+        proportionalResize: proportionalResize);
   }
 
   void copyResizeCropSquare(
