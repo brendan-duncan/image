@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:image/image.dart';
 import 'package:test/test.dart';
 
@@ -59,6 +60,45 @@ void main() {
             image.convert(format: Format.uint8, numChannels: nc),
           );
         });
+      }
+    });
+
+    test('decodes all TGA image origins', () {
+      const colors = [
+        [255, 0, 0],
+        [0, 255, 0],
+        [0, 0, 255],
+        [255, 255, 255],
+      ];
+      for (final imageType in [2, 10]) {
+        for (final descriptor in [0, 16, 32, 48]) {
+          final bytes = List<int>.filled(18, 0, growable: true)
+            ..[2] = imageType
+            ..[12] = 2
+            ..[14] = 2
+            ..[16] = 24
+            ..[17] = descriptor;
+          if (imageType == 10) {
+            bytes.add(3);
+          }
+          final ys = descriptor & 32 == 0 ? [1, 0] : [0, 1];
+          final xs = descriptor & 16 == 0 ? [0, 1] : [1, 0];
+          for (final y in ys) {
+            for (final x in xs) {
+              final color = colors[y * 2 + x];
+              bytes.addAll([color[2], color[1], color[0]]);
+            }
+          }
+          final image = decodeTga(Uint8List.fromList(bytes))!;
+          for (var y = 0; y < 2; ++y) {
+            for (var x = 0; x < 2; ++x) {
+              final pixel = image.getPixel(x, y);
+              expect([pixel.r, pixel.g, pixel.b], colors[y * 2 + x],
+                  reason:
+                      'imageType=$imageType descriptor=$descriptor x=$x y=$y');
+            }
+          }
+        }
       }
     });
 
