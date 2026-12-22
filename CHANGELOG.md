@@ -2,6 +2,7 @@
 
 * Fix JPEG encoding of grayscale and grayscale-alpha images.
 * Fix JPEG encoding of images with a 16 bit or float palette.
+* Fix GIF encoding and `quantize` turning grayscale images red and giving grayscale-alpha images wrong gray levels.
 * Fix TIFF encoding keeping stale tile and layout tags from the source EXIF, which macOS rejected.
 * `encodeTiff` writes every frame as a page; it dropped all but the first.
 * `linear`, `cubic` and `average` resizing, rotating and rectifying weight color by alpha, so transparent pixels no longer leave a colored fringe.
