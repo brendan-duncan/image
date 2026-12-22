@@ -135,8 +135,8 @@ class BmpEncoder extends Encoder {
       ..writeUint32(imageFileSize)
       ..writeUint32(11811) // hr
       ..writeUint32(11811) // vr
-      ..writeUint32(bpp == 8 ? 255 : 0) // totalColors
-      ..writeUint32(bpp == 8 ? 255 : 0); // importantColors
+      ..writeUint32(bpp == 8 ? 256 : 0) // totalColors
+      ..writeUint32(bpp == 8 ? 256 : 0); // importantColors
 
     if (bpp > 8) {
       for (final mask in masks ?? const [0, 0, 0, 0]) {

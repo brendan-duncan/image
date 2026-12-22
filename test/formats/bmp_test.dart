@@ -112,6 +112,37 @@ void main() {
       });
     });
 
+    test('8-bit grayscale keeps black and white', () {
+      final img = Image(width: 4, height: 2, numChannels: 1);
+      for (final p in img) {
+        p.r = (p.x + p.y).isEven ? 255 : 0;
+      }
+      final bmp = encodeBmp(img);
+      final back = decodeBmp(bmp)!;
+      for (final p in back) {
+        final v = (p.x + p.y).isEven ? 255 : 0;
+        expect([p.r, p.g, p.b], equals([v, v, v]));
+      }
+      final header = ByteData.sublistView(bmp);
+      expect(header.getUint32(46, Endian.little), 256); // biClrUsed
+    });
+
+    test('8-bit palette keeps the last of 256 colors', () {
+      final palette = PaletteUint8(256, 3);
+      for (var i = 0; i < 256; ++i) {
+        palette.setRgb(i, i, 255 - i, 100);
+      }
+      final img =
+          Image(width: 256, height: 1, withPalette: true, palette: palette);
+      for (final p in img) {
+        p.index = p.x;
+      }
+      final back = decodeBmp(encodeBmp(img))!;
+      for (final p in back) {
+        expect([p.r, p.g, p.b], equals([p.x, 255 - p.x, 100]));
+      }
+    });
+
     test('8-bit grayscale round trip', () {
       final img = Image(width: 4, height: 2, numChannels: 1);
       for (final p in img) {

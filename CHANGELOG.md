@@ -24,6 +24,7 @@
 * Fix copying pixels between palette images with different palettes.
 * Fix `convert` from 4 bit to 2 bit and to float overflowing the range.
 * `convert` maps the maximum and minimum of every integer format to those of the target.
+* Fix 8 bit BMP encoding declaring 255 palette colors instead of 256, so `decodeBmp` read white grayscale pixels as black.
 
 # 4.13.1
 
