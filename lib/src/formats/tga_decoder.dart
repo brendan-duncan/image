@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../image/image.dart';
 import '../image/palette.dart';
+import '../transform/flip.dart';
 import '../util/input_buffer.dart';
 import '_guard_decode.dart';
 import '_max_pixels.dart';
@@ -87,16 +88,30 @@ class TgaDecoder extends Decoder {
     }
 
     checkPixels(info!.width, info!.height, maxPixels);
+    Image? image;
     if (info!.imageType == TgaImageType.rgb) {
-      return _decodeRgb();
+      image = _decodeRgb();
     } else if (info!.imageType == TgaImageType.rgbRle ||
         info!.imageType == TgaImageType.paletteRle) {
-      return _decodeRle();
+      image = _decodeRle();
     } else if (info!.imageType == TgaImageType.palette) {
-      return _decodeRgb();
+      image = _decodeRgb();
     }
 
-    return null;
+    if (image == null) {
+      return null;
+    }
+
+    switch (info!.screenOrigin) {
+      case 1:
+        return flipHorizontal(image);
+      case 2:
+        return flipVertical(image);
+      case 3:
+        return flipHorizontalVertical(image);
+    }
+
+    return image;
   }
 
   void _decodeColorMap(Uint8List colorMap, Palette palette) {
