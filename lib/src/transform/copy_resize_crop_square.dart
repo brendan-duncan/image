@@ -23,7 +23,8 @@ Image copyResizeCropSquare(Image src,
     throw ImageException('Invalid size');
   }
 
-  src = withoutLaterPalettes(src);
+  // Rounded corners write RGBA values, not palette indices.
+  src = radius > 0 ? withoutPalettes(src) : withoutLaterPalettes(src);
   if (linearBlend &&
       interpolation != Interpolation.nearest &&
       !src.hasPalette) {
