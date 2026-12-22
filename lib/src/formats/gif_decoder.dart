@@ -76,7 +76,8 @@ class GifDecoder extends Decoder {
             }
             gifImage
               ..duration = _duration
-              ..disposal = _disposalMethod;
+              ..disposal = _disposalMethod
+              ..transparent = _transparentFlag != 0 ? _transparent : -1;
             if (_transparentFlag != 0) {
               if (gifImage.colorMap == null && info!.globalColorMap != null) {
                 gifImage.colorMap = GifColorMap.from(info!.globalColorMap!);
@@ -407,8 +408,9 @@ class GifDecoder extends Decoder {
     // A GIF may have neither a local nor a global color table. The spec
     // leaves the choice of colors to the decoder in that case, so fall
     // back to a grayscale palette instead of failing.
-    final colorMap =
-        gifImage.colorMap ?? info!.globalColorMap ?? _defaultColorMap();
+    final colorMap = gifImage.colorMap ??
+        info!.globalColorMap ??
+        _defaultColorMap(gifImage.transparent);
 
     _pixelCount = width * height;
 
@@ -444,7 +446,9 @@ class GifDecoder extends Decoder {
     return image;
   }
 
-  GifColorMap _defaultColorMap() {
+  // A grayscale palette, with the color at index [transparent] transparent if
+  // it's not negative.
+  GifColorMap _defaultColorMap(int transparent) {
     final bits =
         _bitsPerPixel < 1 ? 1 : (_bitsPerPixel > 8 ? 8 : _bitsPerPixel);
     final numColors = 1 << bits;
@@ -453,8 +457,8 @@ class GifDecoder extends Decoder {
       final value = numColors == 1 ? 0 : (i * 255 / (numColors - 1)).round();
       colorMap.setColor(i, value, value, value);
     }
-    if (_transparentFlag != 0) {
-      colorMap.transparent = _transparent;
+    if (transparent >= 0) {
+      colorMap.transparent = transparent;
     }
     return colorMap;
   }
