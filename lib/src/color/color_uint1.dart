@@ -98,13 +98,23 @@ class ColorUint1 extends Iterable<num> implements Color {
   num get g => _getChannel(length == 2 ? 0 : 1);
 
   @override
-  set g(num v) => _setChannel(length == 2 ? 0 : 1, v);
+  set g(num v) {
+    // A 2 channel color is grayscale+alpha, and only r sets the gray.
+    if (length != 2) {
+      _setChannel(1, v);
+    }
+  }
 
   @override
   num get b => _getChannel(length == 2 ? 0 : 2);
 
   @override
-  set b(num v) => _setChannel(length == 2 ? 0 : 2, v);
+  set b(num v) {
+    // A 2 channel color is grayscale+alpha, and only r sets the gray.
+    if (length != 2) {
+      _setChannel(2, v);
+    }
+  }
 
   @override
   num get a => _getChannel(length == 2 ? 1 : 3);

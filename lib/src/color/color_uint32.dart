@@ -78,9 +78,8 @@ class ColorUint32 extends Iterable<num> implements Color {
           : 0;
   @override
   set g(num g) {
-    if (data.length == 2) {
-      data[0] = g.toInt();
-    } else if (data.length > 1) {
+    // A 2 channel color is grayscale+alpha, and only r sets the gray.
+    if (data.length > 2) {
       data[1] = g.toInt();
     }
   }
@@ -94,9 +93,8 @@ class ColorUint32 extends Iterable<num> implements Color {
           : 0;
   @override
   set b(num b) {
-    if (data.length == 2) {
-      data[0] = b.toInt();
-    } else if (data.length > 2) {
+    // A 2 channel color is grayscale+alpha, and only r sets the gray.
+    if (data.length > 2) {
       data[2] = b.toInt();
     }
   }
