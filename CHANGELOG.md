@@ -1,6 +1,7 @@
 # 4.15.0
 
 * `linear` and `cubic` resizing blend all the pixels when shrinking, instead of skipping most of them.
+* Fix `encodeBmp` writing 2 bit files that couldn't be decoded, and losing the gray or alpha of low bit depth images.
 * Add `Interpolation.lanczos`.
 * Add `copyCropSquircle`.
 * Add `temperature` and `tint` to `adjustColor`.
