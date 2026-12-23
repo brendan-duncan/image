@@ -19,7 +19,8 @@ Image bleachBypass(Image src,
       final lr = r * luminanceR;
       final lg = g * luminanceG;
       final lb = b * luminanceB;
-      final l = lr + lg + lb;
+      // Images with 1 or 2 channels are already grayscale.
+      final l = p.length < 3 ? r : lr + lg + lb;
 
       final mixAmount = ((l - 0.45) * 10).clamp(0, 1);
       final branch1R = 2 * r * l;

@@ -1,7 +1,6 @@
 import '../color/channel.dart';
 import '../image/image.dart';
 import '../util/_without_palette.dart';
-import '../util/color_util.dart';
 
 /// Remap the color channels of the image.
 /// [red], [green], [blue] and [alpha] should be set to one of the following:
@@ -30,7 +29,7 @@ Image remapColors(Image src,
           green == Channel.luminance ||
           blue == Channel.luminance ||
           alpha == Channel.luminance) {
-        l[4] = getLuminanceRgb(l[0], l[1], l[2]);
+        l[4] = p.luminance;
       }
       p
         ..r = l[red.index]

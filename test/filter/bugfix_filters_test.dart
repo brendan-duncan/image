@@ -134,6 +134,13 @@ void main() {
         expect(filtered(100, luminanceThreshold), 0);
         expect(filtered(200, (i) => luminanceThreshold(i, outputColor: true)),
             200);
+        expect(
+            filtered(200, (i) => remapColors(i, red: Channel.luminance)), 200);
+        // The same as a gray RGB image.
+        final rgb = Image(width: 1, height: 1)
+          ..setPixelRgb(0, 0, 200, 200, 200);
+        expect(filtered(200, bleachBypass),
+            closeTo(bleachBypass(rgb).getPixel(0, 0).r, 1));
         // Sepia offsets red by 0.15 and blue by -0.12. One channel stores red,
         // and two store the last one written, blue.
         expect(filtered(100, sepia),
