@@ -1,9 +1,3 @@
-# 4.15.1
-
-* Fix `encodeGif` and `NeuralQuantizer` giving wrong colors for small images.
-* Fix `encodeTiff` writing palette indices or wrong colors for 1 and 2 channel palette images.
-* Fix `Image.convert` losing the alpha of grayscale+alpha palette images.
-
 # 4.15.0
 
 * `linear` and `cubic` resizing blend all the pixels when shrinking, instead of skipping most of them.
@@ -24,6 +18,9 @@
 * Fix `histogramEqualization` and `histogramStretch` running out of memory on 32-bit images and crashing on negative values.
 * Fix filters and transforms losing the colors of 1, 2 and 4 bit palette images; the result has 8 bits per channel.
 * Fix `Pixel.getChannel` returning 0 for the green, blue and alpha of 1, 2 and 4 bit palette images, which affected masks.
+* Fix `encodeGif` and `NeuralQuantizer` giving wrong colors for small images.
+* Fix `encodeTiff` writing palette indices or wrong colors for 1 and 2 channel palette images.
+* Fix grayscale+alpha palettes: `Pixel.a` was always opaque, and green and blue weren't the gray, which also affected `Image.convert` and encoding.
 
 # 4.14.0
 

@@ -38,11 +38,10 @@ class PaletteUint8 extends Palette {
   void setRgb(int index, num r, num g, num b) {
     index *= numChannels;
     data[index] = r.toInt();
-    if (numChannels > 1) {
+    // A 2 channel palette is grayscale+alpha; setRgb leaves alpha alone.
+    if (numChannels > 2) {
       data[index + 1] = g.toInt();
-      if (numChannels > 2) {
-        data[index + 2] = b.toInt();
-      }
+      data[index + 2] = b.toInt();
     }
   }
 
@@ -50,13 +49,14 @@ class PaletteUint8 extends Palette {
   void setRgba(int index, num r, num g, num b, num a) {
     index *= numChannels;
     data[index] = r.toInt();
-    if (numChannels > 1) {
+    if (numChannels == 2) {
+      // A 2 channel palette is grayscale+alpha.
+      data[index + 1] = a.toInt();
+    } else if (numChannels > 2) {
       data[index + 1] = g.toInt();
-      if (numChannels > 2) {
-        data[index + 2] = b.toInt();
-        if (numChannels > 3) {
-          data[index + 3] = a.toInt();
-        }
+      data[index + 2] = b.toInt();
+      if (numChannels > 3) {
+        data[index + 3] = a.toInt();
       }
     }
   }
@@ -76,6 +76,9 @@ class PaletteUint8 extends Palette {
 
   @override
   num getGreen(int index) {
+    if (numChannels == 2) {
+      return getRed(index);
+    }
     if (numChannels < 2) {
       return 0;
     }
@@ -88,6 +91,9 @@ class PaletteUint8 extends Palette {
 
   @override
   num getBlue(int index) {
+    if (numChannels == 2) {
+      return getRed(index);
+    }
     if (numChannels < 3) {
       return 0;
     }
@@ -100,22 +106,33 @@ class PaletteUint8 extends Palette {
 
   @override
   num getAlpha(int index) {
-    if (numChannels < 4) {
+    if (numChannels < 4 && numChannels != 2) {
       return 255;
     }
     index *= numChannels;
     if (index >= data.length) {
       return 0;
     }
-    return data[index + 3];
+    return data[index + (numChannels == 2 ? 1 : 3)];
   }
 
   @override
   void setRed(int index, num value) => set(index, 0, value);
   @override
-  void setGreen(int index, num value) => set(index, 1, value);
+  void setGreen(int index, num value) {
+    if (numChannels > 2) {
+      set(index, 1, value);
+    }
+  }
+
   @override
-  void setBlue(int index, num value) => set(index, 2, value);
+  void setBlue(int index, num value) {
+    if (numChannels > 2) {
+      set(index, 2, value);
+    }
+  }
+
   @override
-  void setAlpha(int index, num value) => set(index, 3, value);
+  void setAlpha(int index, num value) =>
+      set(index, numChannels == 2 ? 1 : 3, value);
 }

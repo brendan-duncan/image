@@ -293,7 +293,7 @@ class PngEncoder extends Encoder {
       _writeChunk(output!, 'PLTE', chunk.getBytes());
     }
 
-    if (palette.numChannels == 4) {
+    if (palette.numChannels == 4 || palette.numChannels == 2) {
       final chunk = OutputBuffer(size: palette.numColors, bigEndian: true);
       final nc = palette.numColors;
       for (var i = 0; i < nc; ++i) {

@@ -1168,6 +1168,7 @@ class Image extends Iterable<Pixel> {
       final pal = newImage.palette;
       final f = newImage.palette?.format ?? format;
       if (pal != null) {
+        final palHasAlpha = pal.numChannels == 2 || pal.numChannels > 3;
         final usedColors = <int, int>{};
         var numColors = 0;
         final op = frame.getPixel(0, 0);
@@ -1175,7 +1176,7 @@ class Image extends Iterable<Pixel> {
           final nr = (op.rNormalized * 255).floor();
           final ng = (op.gNormalized * 255).floor();
           final nb = (op.bNormalized * 255).floor();
-          final na = pal.numChannels > 3 ? (op.aNormalized * 255).floor() : 0;
+          final na = palHasAlpha ? (op.aNormalized * 255).floor() : 0;
           final h = rgbaToUint32(nr, ng, nb, na);
           if (usedColors.containsKey(h)) {
             np.index = usedColors[h]!;
@@ -1186,7 +1187,7 @@ class Image extends Iterable<Pixel> {
             // image, which converting into it would then modify.
             final c = convertColor(op,
                 format: f, numChannels: numChannels, alpha: alpha);
-            if (pal.numChannels > 3) {
+            if (palHasAlpha) {
               pal.setRgba(numColors, c.r, c.g, c.b, c.a);
             } else {
               pal.setRgb(numColors, c.r, c.g, c.b);

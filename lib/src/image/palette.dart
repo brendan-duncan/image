@@ -2,6 +2,9 @@ import 'dart:typed_data';
 
 import '../color/format.dart';
 
+/// The color table of an indexed image. As with images, a palette with 2
+/// channels is grayscale+alpha: its green and blue are the gray value, only red
+/// sets the gray, and alpha is channel 1.
 abstract class Palette {
   /// The size of the palette data in bytes.
   int get lengthInBytes;
@@ -70,7 +73,7 @@ abstract class Palette {
   void setBlue(int index, num value);
 
   /// Get the alpha channel of the palette entry at [index]. If the palette has
-  /// fewer colors or channels, 0 will be returned.
+  /// no alpha channel, [maxChannelValue] will be returned.
   num getAlpha(int index);
 
   /// Set the alpha channel of the palette entry at [index]. If the palette has
