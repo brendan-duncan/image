@@ -368,6 +368,15 @@ void main() {
       expect(decoded.numFrames, equals(2));
       testImageEquals(decoded.frames[1], decoded.frames[0]);
     });
+    test('small images keep their colors', () {
+      for (final size in [1, 3]) {
+        final image = Image(width: size, height: size);
+        fill(image, color: ColorRgb8(200, 30, 40));
+        final pixel = decodeGif(encodeGif(image))!.getPixel(0, 0);
+        expect([pixel.r, pixel.g, pixel.b], [200, 30, 40],
+            reason: 'size $size');
+      }
+    });
   });
 }
 
