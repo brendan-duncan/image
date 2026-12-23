@@ -140,5 +140,27 @@ void main() {
       expectSolidColor(src, ColorRgb8(100, 100, 100),
           reason: 'fillRect with alpha=0 should not change any pixel');
     });
+
+    test('fillRect outside of the image draws nothing', () {
+      for (final radius in [0, 3]) {
+        final image = Image(width: 10, height: 10);
+        final color = ColorRgb8(255, 0, 0);
+        fillRect(image,
+            x1: 20, y1: 2, x2: 30, y2: 8, color: color, radius: radius);
+        fillRect(image,
+            x1: 2, y1: -30, x2: 8, y2: -20, color: color, radius: radius);
+        expect(image.every((p) => p.r == 0), isTrue, reason: 'radius $radius');
+      }
+    });
+
+    test('fillRect keeps the corners of a partly visible rounded rect', () {
+      final color = ColorRgb8(255, 0, 0);
+      final whole = Image(width: 30, height: 30);
+      fillRect(whole, x1: 0, y1: 0, x2: 19, y2: 19, color: color, radius: 6);
+      final part = Image(width: 20, height: 20);
+      fillRect(part, x1: -10, y1: -10, x2: 9, y2: 9, color: color, radius: 6);
+      testImageEquals(copyCrop(part, x: 0, y: 0, width: 10, height: 10),
+          copyCrop(whole, x: 10, y: 10, width: 10, height: 10));
+    });
   });
 }
