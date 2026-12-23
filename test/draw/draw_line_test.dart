@@ -187,5 +187,35 @@ void main() {
       expect(identical(result, image), isTrue,
           reason: 'drawLine should return the same Image object');
     });
+
+    test('drawLine antialiased uses the mask', () {
+      final image = Image(width: 10, height: 10);
+      drawLine(image,
+          x1: 0,
+          y1: 1,
+          x2: 9,
+          y2: 6,
+          color: ColorRgb8(255, 255, 255),
+          antialias: true,
+          mask: Image(width: 10, height: 10));
+      expect(image.every((p) => p.r == 0), isTrue);
+    });
+
+    test('drawLine antialiased thick steep line uses the blend mode', () {
+      // Adding black changes nothing.
+      final image = Image(width: 10, height: 10);
+      fill(image, color: ColorRgb8(100, 100, 100));
+      drawLine(image,
+          x1: 2,
+          y1: 0,
+          x2: 6,
+          y2: 9,
+          color: ColorRgb8(0, 0, 0),
+          antialias: true,
+          thickness: 3,
+          blend: BlendMode.addition);
+      // 99 is rounding in the blend.
+      expect(image.every((p) => p.r >= 99), isTrue);
+    });
   });
 }
