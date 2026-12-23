@@ -215,6 +215,68 @@ void main() {
         expect([p.r, p.g, p.b], equals([v, v, v]));
       }
     });
+
+    test('images under 8 bits per channel keep their pixels', () {
+      for (final format in [Format.uint1, Format.uint2, Format.uint4]) {
+        for (var numChannels = 1; numChannels <= 4; ++numChannels) {
+          for (final withPalette in [false, true]) {
+            if (withPalette && numChannels < 3) continue;
+            final image = Image(
+                width: 9,
+                height: 3,
+                format: format,
+                numChannels: numChannels,
+                withPalette: withPalette);
+            final max = image.maxChannelValue.toInt();
+            if (withPalette) {
+              final palette = image.palette!;
+              for (var i = 0; i < palette.numColors; ++i) {
+                palette.setRgba(i, i * 17 % 256, 255 - i, i * 5 % 256, 255);
+              }
+            }
+            var i = 0;
+            for (final p in image) {
+              if (withPalette) {
+                p.index = i++ % (max + 1);
+              } else {
+                for (var c = 0; c < numChannels; ++c) {
+                  p[c] = (i++) % (max + 1);
+                }
+              }
+            }
+
+            final decoded = decodeBmp(encodeBmp(image))!;
+
+            final reason = '$format, $numChannels channels, $withPalette';
+            for (final p in image) {
+              final q = decoded.getPixel(p.x, p.y);
+              double source(int c) =>
+                  withPalette ? [p.r, p.g, p.b, p.a][c] / 255 : p[c] / max;
+              // 1 and 2 channels are grayscale, and grayscale and alpha.
+              final expected = [
+                source(0),
+                source(numChannels < 3 ? 0 : 1),
+                source(numChannels < 3 ? 0 : 2),
+                if (numChannels == 2) source(1),
+                if (numChannels == 4) source(3),
+                if (numChannels.isOdd) 1.0,
+              ];
+              final actual = [q.r, q.g, q.b, q.a];
+              for (var c = 0; c < 4; ++c) {
+                // A decoded grayscale image only has the one channel.
+                final v = decoded.numChannels == 1 && c > 0 && c < 3
+                    ? actual[0]
+                    : actual[c];
+                final value = decoded.numChannels == 1 && c == 3
+                    ? 1.0
+                    : v / q.maxChannelValue;
+                expect(value, closeTo(expected[c], 0.01), reason: reason);
+              }
+            }
+          }
+        }
+      }
+    });
   });
 }
 

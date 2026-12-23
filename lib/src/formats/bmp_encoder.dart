@@ -31,47 +31,22 @@ class BmpEncoder extends Encoder {
       palette = PaletteUint8(2, 3)
         ..setRgb(0, 0, 0, 0)
         ..setRgb(1, 255, 255, 255);
-    } else if (format == Format.uint1 && nc == 2) {
-      // => uint2 palette
-      image = image.convert(
-          format: Format.uint2, numChannels: 1, withPalette: true);
-      palette = image.palette;
+    } else if (image.bitsPerChannel < 8 && (nc == 2 || nc == 4)) {
+      // => uint8,4 - only 32bpp supports alpha
+      image = image.convert(format: Format.uint8, numChannels: 4);
     } else if (format == Format.uint1 && nc == 3 && palette == null) {
       // => uint4 palette
       image = image.convert(format: Format.uint4, withPalette: true);
-      palette = image.palette;
-    } else if (format == Format.uint1 && nc == 4) {
-      // => uint8,4 - only 32bpp supports alpha
-      image = image.convert(format: Format.uint8, numChannels: 4);
-    } else if (format == Format.uint2 && nc == 1 && palette == null) {
-      // => uint2 palette
-      image = image.convert(format: Format.uint2, withPalette: true);
-      palette = image.palette;
-    } else if (format == Format.uint2 && nc == 2) {
-      // => uint8 palette
-      image = image.convert(format: Format.uint8, withPalette: true);
       palette = image.palette;
     } else if (format == Format.uint2 && nc == 3 && palette == null) {
       // => uint8 palette
       image = image.convert(format: Format.uint8, withPalette: true);
       palette = image.palette;
-    } else if (format == Format.uint2 && nc == 4) {
-      // => uint8 palette
-      image = image.convert(format: Format.uint8, withPalette: true);
+    } else if (format == Format.uint2 ||
+        (format == Format.uint4 && palette == null)) {
+      // => uint8,[1,3] - there is no 2bpp BMP
+      image = image.convert(format: Format.uint8);
       palette = image.palette;
-    } else if (format == Format.uint4 && nc == 1 && palette == null) {
-      // => uint8 palette
-      image = image.convert(format: Format.uint8, withPalette: true);
-      palette = image.palette;
-    } else if (format == Format.uint4 && nc == 2) {
-      // => uint8,3
-      image = image.convert(format: Format.uint8, numChannels: 3);
-    } else if (format == Format.uint4 && nc == 3 && palette == null) {
-      // => uint8,3
-      image = image.convert(format: Format.uint8, numChannels: 3);
-    } else if (format == Format.uint4 && nc == 4) {
-      // => uint8,4
-      image = image.convert(format: Format.uint8, numChannels: 4);
     } else if (format == Format.uint8 && nc == 1 && palette == null) {
       // Written as is: the grayscale values index the gray palette that's
       // written when there is no palette.
