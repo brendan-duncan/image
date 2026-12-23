@@ -26,10 +26,19 @@ Image fillRect(Image src,
     return src;
   }
 
-  final xx0 = min(x1, x2).clamp(0, src.width - 1);
-  final yy0 = min(y1, y2).clamp(0, src.height - 1);
-  final xx1 = max(x1, x2).clamp(0, src.width - 1);
-  final yy1 = max(y1, y2).clamp(0, src.height - 1);
+  final left = min(x1, x2);
+  final top = min(y1, y2);
+  final right = max(x1, x2);
+  final bottom = max(y1, y2);
+  if (right < 0 || bottom < 0 || left >= src.width || top >= src.height) {
+    return src;
+  }
+
+  // The part of the rectangle that is inside the image.
+  final xx0 = max(left, 0);
+  final yy0 = max(top, 0);
+  final xx1 = min(right, src.width - 1);
+  final yy1 = min(bottom, src.height - 1);
   final ww = (xx1 - xx0) + 1;
   final hh = (yy1 - yy0) + 1;
 
@@ -37,14 +46,15 @@ Image fillRect(Image src,
   if (radius > 0) {
     final rad = radius.round();
     final rad2 = rad * rad;
-    final c1x = xx0 + rad;
-    final c1y = yy0 + rad;
-    final c2x = xx1 - rad + 1;
-    final c2y = yy0 + rad;
-    final c3x = xx1 - rad + 1;
-    final c3y = yy1 - rad + 1;
-    final c4x = xx0 + rad;
-    final c4y = yy1 - rad + 1;
+    // The corners belong to the whole rectangle, even if it is partly visible.
+    final c1x = left + rad;
+    final c1y = top + rad;
+    final c2x = right - rad + 1;
+    final c2y = top + rad;
+    final c3x = right - rad + 1;
+    final c3y = bottom - rad + 1;
+    final c4x = left + rad;
+    final c4y = bottom - rad + 1;
 
     final iter = src.getRange(xx0, yy0, ww, hh);
     while (iter.moveNext()) {
