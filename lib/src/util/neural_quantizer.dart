@@ -377,7 +377,7 @@ class NeuralQuantizer extends Quantizer {
 
       pos += step;
       x += step;
-      while (x > w) {
+      while (x >= w) {
         x -= w;
         y++;
       }

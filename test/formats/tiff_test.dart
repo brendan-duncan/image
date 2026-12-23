@@ -7,16 +7,40 @@ import '../_test_util.dart';
 void main() {
   group('Format', () {
     group('tiff', () {
-    test('encodes a one channel palette as its colors', () {
-      final image =
-          Image(width: 2, height: 1, numChannels: 1, withPalette: true);
-      image.palette!
-        ..setRed(0, 10)
-        ..setRed(1, 250);
-      image.setPixelIndex(1, 0, 1);
-      final decoded = decodeTiff(encodeTiff(image))!;
-      expect([for (final p in decoded) p.r], [10, 250]);
-    });
+      test('encodes a one channel palette as its colors', () {
+        final image =
+            Image(width: 2, height: 1, numChannels: 1, withPalette: true);
+        image.palette!
+          ..setRed(0, 10)
+          ..setRed(1, 250);
+        image.setPixelIndex(1, 0, 1);
+        final decoded = decodeTiff(encodeTiff(image))!;
+        expect([for (final p in decoded) p.r], [10, 250]);
+      });
+
+      test('encodes a gray and alpha palette as its colors', () {
+        for (final format in [Format.uint1, Format.uint4, Format.uint8]) {
+          final image = Image(
+              width: 2,
+              height: 1,
+              format: format,
+              numChannels: 2,
+              withPalette: true);
+          image.palette!
+            ..set(0, 0, 10)
+            ..set(0, 1, 20)
+            ..set(1, 0, 250)
+            ..set(1, 1, 100);
+          image.setPixelIndex(1, 0, 1);
+          final decoded = decodeTiff(encodeTiff(image))!;
+          expect([
+            for (final p in decoded) [...p]
+          ], [
+            [10, 20],
+            [250, 100]
+          ], reason: '$format');
+        }
+      });
 
       test('deflate.tif', () async {
         final bytes = File('test/_data/tiff/deflate.tif').readAsBytesSync();
