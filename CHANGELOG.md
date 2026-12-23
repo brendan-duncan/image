@@ -1,5 +1,6 @@
 # 4.15.0
 
+* Fix filters and drawing applying their effect more than once to grayscale+alpha images: setting `g` or `b` of a 2 channel pixel no longer changes its gray.
 * `linear` and `cubic` resizing blend all the pixels when shrinking, instead of skipping most of them.
 * Fix `contrast` crashing or giving wrong colors on images that aren't 8 bits per channel.
 * Add `Interpolation.lanczos`.
