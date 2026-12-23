@@ -158,9 +158,8 @@ class PixelFloat16 extends Iterable<num> implements Pixel {
   @override
   set g(num g) {
     final d = g.toDouble();
-    if (numChannels == 2) {
-      data[_index] = Float16.doubleToFloat16(d);
-    } else if (numChannels > 1) {
+    // A 2 channel image is grayscale+alpha, and only r sets the gray.
+    if (numChannels > 2) {
       data[_index + 1] = Float16.doubleToFloat16(d);
     }
   }
@@ -175,9 +174,7 @@ class PixelFloat16 extends Iterable<num> implements Pixel {
   @override
   set b(num b) {
     final d = b.toDouble();
-    if (numChannels == 2) {
-      data[_index] = Float16.doubleToFloat16(d);
-    } else if (numChannels > 2) {
+    if (numChannels > 2) {
       data[_index + 2] = Float16.doubleToFloat16(d);
     }
   }

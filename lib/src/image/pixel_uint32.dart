@@ -142,9 +142,8 @@ class PixelUint32 extends Iterable<num> implements Pixel {
 
   @override
   set g(num g) {
-    if (image.numChannels == 2) {
-      data[_index] = g.toInt();
-    } else if (image.numChannels > 1) {
+    // A 2 channel image is grayscale+alpha, and only r sets the gray.
+    if (image.numChannels > 2) {
       data[_index + 1] = g.toInt();
     }
   }
@@ -158,9 +157,7 @@ class PixelUint32 extends Iterable<num> implements Pixel {
 
   @override
   set b(num b) {
-    if (image.numChannels == 2) {
-      data[_index] = b.toInt();
-    } else if (image.numChannels > 2) {
+    if (image.numChannels > 2) {
       data[_index + 2] = b.toInt();
     }
   }

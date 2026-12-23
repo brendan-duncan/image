@@ -204,12 +204,21 @@ class PixelUint2 extends Iterable<num> implements Pixel {
   @override
   num get g => numChannels == 2 ? _getChannel(0) : _getChannel(1);
   @override
-  set g(num g) => _setChannel(numChannels == 2 ? 0 : 1, g);
+  set g(num g) {
+    // A 2 channel image is grayscale+alpha, and only r sets the gray.
+    if (numChannels != 2) {
+      _setChannel(1, g);
+    }
+  }
 
   @override
   num get b => numChannels == 2 ? _getChannel(0) : _getChannel(2);
   @override
-  set b(num b) => _setChannel(numChannels == 2 ? 0 : 2, b);
+  set b(num b) {
+    if (numChannels != 2) {
+      _setChannel(2, b);
+    }
+  }
 
   @override
   // palette.get returns 0 for channel 3 of 3-channel palette, and

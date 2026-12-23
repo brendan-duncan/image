@@ -141,10 +141,8 @@ void main() {
           ..setPixelRgb(0, 0, 200, 200, 200);
         expect(filtered(200, bleachBypass),
             closeTo(bleachBypass(rgb).getPixel(0, 0).r, 1));
-        // Sepia offsets red by 0.15 and blue by -0.12. One channel stores red,
-        // and two store the last one written, blue.
-        expect(filtered(100, sepia),
-            closeTo(100 + (nc == 1 ? 0.15 : -0.12) * 255, 1));
+        // Sepia offsets red by 0.15, and only red is stored as the gray.
+        expect(filtered(100, sepia), closeTo(100 + 0.15 * 255, 1));
       }
     });
 
