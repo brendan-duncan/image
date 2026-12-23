@@ -306,13 +306,7 @@ class NeuralQuantizer extends Quantizer {
     var biasRadius = initBiasRadius;
     final alphaDec = 30 + ((samplingFactor - 1) ~/ 3);
     final lengthCount = image.width * image.height;
-    final samplePixels = lengthCount ~/ samplingFactor;
-    var delta = max(samplePixels ~/ numCycles, 1);
     var alpha = initAlpha;
-
-    if (delta == 0) {
-      delta = 1;
-    }
 
     var rad = biasRadius >> radiusBiasShift;
     if (rad <= 1) {
@@ -338,6 +332,11 @@ class NeuralQuantizer extends Quantizer {
         }
       }
     }
+
+    // Computed after samplingFactor is lowered for small images, so that all
+    // of their pixels are sampled.
+    final samplePixels = lengthCount ~/ samplingFactor;
+    final delta = max(samplePixels ~/ numCycles, 1);
 
     final w = image.width;
     final h = image.height;
