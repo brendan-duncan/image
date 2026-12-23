@@ -16,6 +16,24 @@ void main() {
     }
   });
 
+  test('writing g and b of a gray+alpha color does not change the gray', () {
+    for (final format in Format.values) {
+      final c =
+          convertColor(ColorRgb8(0, 0, 0), format: format, numChannels: 2);
+      final max = c.maxChannelValue;
+      c
+        ..r = max
+        ..a = max
+        ..g = 0
+        ..b = 0;
+      expect(c.length, 2, reason: '$format');
+      expect([c.r, c.g, c.b, c.a], [max, max, max, max], reason: '$format');
+
+      c.setRgba(max, 0, 0, 0);
+      expect([c.r, c.g, c.b, c.a], [max, max, max, 0], reason: '$format');
+    }
+  });
+
   test('filters are applied once to a gray+alpha image', () {
     final filters = <String, Image Function(Image)>{
       'gamma': (image) => gamma(image, gamma: 1.5),

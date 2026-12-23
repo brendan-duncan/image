@@ -96,6 +96,21 @@ void main() {
       testImageEquals(result, src);
     });
 
+    test('contrast is the same with a full mask as without a mask', () {
+      final mask = solidImage(16, 16, ColorRgb8(255, 255, 255));
+      for (final mode in ContrastMode.values) {
+        for (var nc = 1; nc <= 4; ++nc) {
+          final src = Image(width: 16, height: 16, numChannels: nc);
+          for (final p in src) {
+            final v = p.y * 16 + p.x;
+            p.setRgba(v, 255 - v, v ~/ 2, v);
+          }
+          testImageEquals(contrast(src.clone(), contrast: 150, mode: mode),
+              contrast(src.clone(), contrast: 150, mode: mode, mask: mask));
+        }
+      }
+    });
+
     test('every format gets the same curve as uint8', () {
       // contrast 150 scales the distance from mid-gray by 1.5^2 = 2.25
       for (final format in Format.values) {

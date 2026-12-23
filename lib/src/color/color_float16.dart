@@ -98,9 +98,8 @@ class ColorFloat16 extends Iterable<num> implements Color {
           : 0;
   @override
   set g(num v) {
-    if (data.length == 2) {
-      data[0] = Float16.doubleToFloat16(v.toDouble());
-    } else if (data.length > 1) {
+    // A 2 channel color is grayscale+alpha, and only r sets the gray.
+    if (data.length > 2) {
       data[1] = Float16.doubleToFloat16(v.toDouble());
     }
   }
@@ -114,9 +113,8 @@ class ColorFloat16 extends Iterable<num> implements Color {
           : 0;
   @override
   set b(num v) {
-    if (data.length == 2) {
-      data[0] = Float16.doubleToFloat16(v.toDouble());
-    } else if (data.length > 2) {
+    // A 2 channel color is grayscale+alpha, and only r sets the gray.
+    if (data.length > 2) {
       data[2] = Float16.doubleToFloat16(v.toDouble());
     }
   }

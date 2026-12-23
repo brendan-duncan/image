@@ -6,6 +6,7 @@ import '../color/format.dart';
 import '../image/image.dart';
 import '../util/_without_palette.dart';
 import '../util/math_util.dart';
+import '_rgb_lut.dart';
 
 num? _lastContrast;
 ContrastMode? _lastMode;
@@ -62,6 +63,12 @@ Image contrast(Image src,
   }
 
   for (final frame in src.frames) {
+    if (mask == null &&
+        frame.format == Format.uint8 &&
+        frame.numChannels >= 3) {
+      applyRgbLut(frame, _contrast, _contrast, _contrast);
+      continue;
+    }
     for (final p in frame) {
       final msk = mask?.getPixel(p.x, p.y).getChannelNormalized(maskChannel);
       if (msk == null) {
