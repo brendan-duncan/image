@@ -34,7 +34,8 @@ Image histogramEqualization(Image src,
     Image? mask,
     Channel maskChannel = Channel.luminance}) {
   if (src.hasPalette) {
-    src = src.convert(numChannels: max(src.numChannels, 3));
+    src = src.convert(
+        format: src.palette!.format, numChannels: max(src.numChannels, 3));
   }
   // The algorithm only works with discrete intensity levels at the moment.
   if (src.formatType == FormatType.float) {
@@ -134,7 +135,8 @@ Image histogramStretch(Image src,
     Image? mask,
     Channel maskChannel = Channel.luminance}) {
   if (src.hasPalette) {
-    src = src.convert(numChannels: max(src.numChannels, 3));
+    src = src.convert(
+        format: src.palette!.format, numChannels: max(src.numChannels, 3));
   }
   // The algorithm only works with discrete intensity levels at the moment.
   if (src.formatType == FormatType.float) {
@@ -272,6 +274,7 @@ void _applyHistogramTransform(Image frame, List<num> Hmap,
 }
 
 // [rgbToHsl] expects channels in the range [0, 255], so the pixel is scaled
-// through its normalized values to support any bit depth.
-List<num> _pixelToHsl(Pixel p) =>
-    rgbToHsl(p.rNormalized * 255, p.gNormalized * 255, p.bNormalized * 255);
+// through its normalized values to support any bit depth. HSL isn't defined for
+// negative values, so they are treated as 0.
+List<num> _pixelToHsl(Pixel p) => rgbToHsl(max(p.rNormalized, 0) * 255,
+    max(p.gNormalized, 0) * 255, max(p.bNormalized, 0) * 255);

@@ -59,7 +59,7 @@ Image copyExpandCanvas(Image src,
       Image(
           width: newWidth,
           height: newHeight,
-          format: src.format,
+          format: srcConverted.format,
           numChannels: srcConverted.numChannels);
 
   // If a background color is provided, set all pixels to that color

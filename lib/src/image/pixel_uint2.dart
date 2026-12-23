@@ -266,9 +266,7 @@ class PixelUint2 extends Iterable<num> implements Pixel {
       // the gray sample and alpha is channel 1.
       : numChannels == 2
           ? (channel == Channel.alpha ? a : r)
-          : channel.index < numChannels
-              ? _getChannel(channel.index)
-              : 0;
+          : _getChannel(channel.index);
 
   @override
   num getChannelNormalized(Channel channel) =>

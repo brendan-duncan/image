@@ -183,11 +183,11 @@ Image ditherImage(
   DitherScanOrder scanOrder = DitherScanOrder.zigzag,
   double strength = 1.0,
 }) {
+  image = toRgb8(image);
   // The error is diffused through color values, not palette indices.
   if (image.hasPalette) {
     image = withoutPalette(image);
   }
-  image = toRgb8(image);
   quantizer ??= NeuralQuantizer(image);
 
   if (kernel == DitherKernel.none) {

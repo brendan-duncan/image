@@ -1,12 +1,9 @@
 # 4.15.0
 
 * `linear` and `cubic` resizing blend all the pixels when shrinking, instead of skipping most of them.
-* Fix `quantize` and `ditherImage` crashing or returning a black image for formats other than `uint8`.
 * Add `Interpolation.lanczos`.
-* Fix `billboard`, `dotScreen`, `stretchDistortion`, `vignette` and `copyRectify` failing on images one pixel wide or tall.
 * Add `copyCropSquircle`.
 * Add `temperature` and `tint` to `adjustColor`.
-* Fix `histogramEqualization` and `histogramStretch` running out of memory on 32-bit images and crashing on negative values.
 * Add `barrelDistortion`, for barrel, pincushion and mustache distortion.
 * Decode TIFF images with 2 and 4 bits per channel, and 1, 2 and 4 bit palettes.
 * Fix decoding tiled TIFF images whose width isn't a multiple of the tile width.
@@ -16,6 +13,11 @@
 * Fix `encodeBmp` writing 2 bit files that couldn't be decoded, and losing the gray or alpha of low bit depth and gray palette images.
 * Fix `contrast` crashing or giving wrong colors on images that aren't 8 bits per channel.
 * Fix filters and drawing applying their effect more than once to grayscale+alpha images: setting `g` or `b` of a 2 channel pixel or color no longer changes its gray.
+* Fix `quantize` and `ditherImage` crashing or returning a black image for formats other than `uint8`.
+* Fix `billboard`, `dotScreen`, `stretchDistortion`, `vignette` and `copyRectify` failing on images one pixel wide or tall.
+* Fix `histogramEqualization` and `histogramStretch` running out of memory on 32-bit images and crashing on negative values.
+* Fix filters and transforms losing the colors of 1, 2 and 4 bit palette images; the result has 8 bits per channel.
+* Fix `Pixel.getChannel` returning 0 for the green, blue and alpha of 1, 2 and 4 bit palette images, which affected masks.
 
 # 4.14.0
 
