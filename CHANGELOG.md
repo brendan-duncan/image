@@ -4,6 +4,9 @@
 * Decode GIFs that have no color table, using a grayscale palette.
 * Fix `copyResize` and `resize` of icons: frames of different sizes are scaled by the same amount, or to one size with `proportionalResize: false`.
 * `encodePng` writes the largest size of a decoded icon, instead of an animation of its sizes.
+* PNG reads and writes EXIF data.
+* Decode and encode farbfeld images.
+* Add `fillLinearGradient` and `fillRadialGradient`, which can also create masks.
 * Fix EXIF sub-directories written without the offset that ends them, which some readers report as corrupt.
 * Fix JPEG encoding of grayscale and grayscale-alpha images.
 * Fix JPEG encoding of images with a 16 bit or float palette.

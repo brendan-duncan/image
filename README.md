@@ -52,6 +52,7 @@ Features include:
 - TGA
 - ICO
 - PVR
+- farbfeld
 
 **Read Only**
 

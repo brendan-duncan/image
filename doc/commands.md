@@ -281,6 +281,7 @@ The `copyRectify` command has no `toImage`.
 | `decodeBmp(data)`, `decodeBmpFile(path)`, `encodeBmp()`, `encodeBmpFile(path)` | BMP. |
 | `encodeCur()`, `encodeCurFile(path)` | CUR (encode only). |
 | `decodeExr(data)`, `decodeExrFile(path)` | OpenEXR (decode only). |
+| `decodeFarbfeld(data)`, `decodeFarbfeldFile(path)`, `encodeFarbfeld()`, `encodeFarbfeldFile(path)` | farbfeld. |
 | `decodeGif(data)`, `decodeGifFile(path)` | GIF. |
 | `encodeGif({int samplingFactor = 10, DitherKernel dither = DitherKernel.floydSteinberg, DitherScanOrder? ditherScanOrder})`, `encodeGifFile(path, {...})` | GIF. The older `bool ditherSerpentine` is also accepted. |
 | `decodeIco(data)`, `decodeIcoFile(path)`, `encodeIco()`, `encodeIcoFile(path)` | ICO. |
@@ -315,7 +316,9 @@ See [Drawing Functions](draw.md).
 | `fill({required Color color, Command? mask, Channel maskChannel = Channel.luminance})` |
 | `fillCircle({required int x, required int y, required int radius, required Color color, bool antialias = false, BlendMode blend = BlendMode.alpha, Command? mask, Channel maskChannel = Channel.luminance, bool linearBlend = false})` |
 | `fillFlood({required int x, required int y, required Color color, num threshold = 0.0, bool compareAlpha = false, Command? mask, Channel maskChannel = Channel.luminance})` |
+| `fillLinearGradient({required num x1, required num y1, required num x2, required num y2, required List<Color> colors, List<num>? stops, Command? mask, Channel maskChannel = Channel.luminance})` |
 | `fillPolygon({required List<Point> vertices, required Color color, BlendMode blend = BlendMode.alpha, Command? mask, Channel maskChannel = Channel.luminance, bool linearBlend = false})` |
+| `fillRadialGradient({required num x, required num y, required num radius, required List<Color> colors, List<num>? stops, Command? mask, Channel maskChannel = Channel.luminance})` |
 | `fillRect({required int x1, required int y1, required int x2, required int y2, required Color color, num radius = 0, bool alphaBlend = true, Command? mask, Channel maskChannel = Channel.luminance})` |
 
 ### Filter commands

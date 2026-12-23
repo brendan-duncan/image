@@ -100,7 +100,7 @@ final firstAny = decodeImage(bytes, frame: 0);
 ### Use a specific decoder when you know the format
 
 `decodeImage` doesn't know the format, so it asks each decoder in turn whether the data is valid
-(JPEG, PNG, GIF, WebP, TIFF, PSD, EXR, BMP, PNM, TGA, ICO, then PVR) and uses the first that accepts it. That check
+(JPEG, PNG, GIF, WebP, TIFF, PSD, EXR, BMP, farbfeld, PNM, TGA, ICO, then PVR) and uses the first that accepts it. That check
 is cheap for JPEG, which is tried first, but adds work for formats later in the list. It also can't take decoder
 options such as `scale`. When you know the format, call its decoder (`decodeJpg`, `decodePng`, ...) directly.
 `decodeNamedImage` and `decodeImageFile` choose the decoder from the file extension, and fall back to detection

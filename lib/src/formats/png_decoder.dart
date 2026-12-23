@@ -9,6 +9,7 @@ import '../color/format.dart';
 import '../draw/blend_mode.dart';
 import '../draw/composite_image.dart';
 import '../draw/fill_rect.dart';
+import '../exif/exif_data.dart';
 import '../image/icc_profile.dart';
 import '../image/image.dart';
 import '../image/image_data_uint16.dart';
@@ -177,13 +178,18 @@ class PngDecoder extends Decoder {
           // End of the image.
           _input.skip(4); // CRC
           break;
-        /*case 'eXif': // TODO: parse exif
-          {
-            final exifData = _input.readBytes(chunkSize);
-            final exif = ExifData.fromInputBuffer(exifData);
-            _input.skip(4); // CRC
-            break;
-          }*/
+        case 'eXIf':
+          final exifData = _input.readBytes(chunkSize).toUint8List();
+          try {
+            final exif = ExifData.fromInputBuffer(InputBuffer(exifData));
+            if (!exif.isEmpty) {
+              _info.exif = exif;
+            }
+          } catch (_) {
+            // Invalid EXIF data doesn't prevent decoding the image.
+          }
+          _input.skip(4); // CRC
+          break;
         case 'gAMA':
           if (chunkSize != 4) {
             throw ImageException('Invalid gAMA chunk');
@@ -330,7 +336,17 @@ class PngDecoder extends Decoder {
 
   /// Decode the frame (assuming [startDecode] has already been called).
   @override
-  Image? decodeFrame(int frame) => guardDecode(() => _decodeFrame(frame));
+  Image? decodeFrame(int frame) =>
+      guardDecode(() => _addExif(_decodeFrame(frame)));
+
+  // The EXIF data is for the whole file, so an animation only stores it in its
+  // first frame.
+  Image? _addExif(Image? image) {
+    if (image != null && _info.exif != null) {
+      image.exif = ExifData.from(_info.exif);
+    }
+    return image;
+  }
 
   Image? _decodeFrame(int frame) {
     Uint8List imageData;
@@ -558,7 +574,7 @@ class PngDecoder extends Decoder {
     PixelBudget(maxPixels).add(_info.width, _info.height, numFrames);
     for (var i = 0; i < numFrames; ++i) {
       final frame = _info.frames[i];
-      final image = decodeFrame(i);
+      final image = _decodeFrame(i);
       if (image == null) {
         continue;
       }
@@ -622,7 +638,7 @@ class PngDecoder extends Decoder {
       firstImage.addFrame(lastImage);
     }
 
-    return firstImage;
+    return _addExif(firstImage);
   }
 
   // The number of channels in the PNG data.

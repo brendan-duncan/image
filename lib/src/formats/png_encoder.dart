@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 
 import '../color/format.dart';
+import '../exif/exif_data.dart';
 import '../image/icc_profile.dart';
 import '../image/image.dart';
 import '../image/palette.dart';
@@ -56,6 +57,10 @@ class PngEncoder extends Encoder {
 
       if (cicpData != null) {
         _writeCicpChunk(output!, cicpData!);
+      }
+
+      if (image.hasExif && !image.exif.isEmpty) {
+        _writeExifChunk(output!, image.exif);
       }
 
       if (image.hasPalette) {
@@ -203,6 +208,9 @@ class PngEncoder extends Encoder {
       for (final frame in image.frames) {
         if (_globalQuantizer != null) {
           final newImage = _globalQuantizer!.getIndexImage(frame);
+          if (frame.hasExif) {
+            newImage.exif = frame.exif;
+          }
           addFrame(newImage);
         } else {
           addFrame(frame);
@@ -300,6 +308,12 @@ class PngEncoder extends Encoder {
       ..writeByte(cicp.matrixCoefficients)
       ..writeByte(cicp.videoFullRangeFlag);
     _writeChunk(out, 'cICP', chunk.getBytes());
+  }
+
+  void _writeExifChunk(OutputBuffer out, ExifData exif) {
+    final chunk = OutputBuffer();
+    exif.write(chunk);
+    _writeChunk(out, 'eXIf', chunk.getBytes());
   }
 
   /// A PNG keyword is 1 to 79 Latin-1 printable bytes with no leading,
