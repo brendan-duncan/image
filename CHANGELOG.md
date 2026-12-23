@@ -1,6 +1,7 @@
 # 4.15.0
 
 * `linear` and `cubic` resizing blend all the pixels when shrinking, instead of skipping most of them.
+* Fix `contrast` crashing or giving wrong colors on images that aren't 8 bits per channel.
 * Add `Interpolation.lanczos`.
 * Add `copyCropSquircle`.
 * Add `temperature` and `tint` to `adjustColor`.
