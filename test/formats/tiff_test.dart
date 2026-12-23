@@ -241,9 +241,10 @@ void main() {
 // Files holding the same picture as another file in a different encoding,
 // with the per-channel tolerance their decodes must agree within.
 const _sameAs = {
+  'predictor_float32_lzw.tif': ('predictor_float32_none.tif', 0),
+  'predictor_float32_deflate_big_endian.tif': ('predictor_float32_none.tif', 0),
   'lzw_strips.tif': ('small.tif', 0),
-  // Note: the right-hand partial tiles of lzw_tiled.tif decode wrongly, so
-  // it isn't compared with small.tif; see TiffImage._decodeTile.
+  'lzw_tiled.tif': ('small.tif', 0),
   'bitonal_lzw.tif': ('bitonal_none.tif', 0),
   'bitonal_zip.tif': ('bitonal_none.tif', 0),
   'ccittt_t4_1d_nofill.tif': ('ccitt_t6.tif', 0),
@@ -272,11 +273,16 @@ const _pngRef = {
   'ojpeg_multi_strip.tif': ('ojpeg_multi_strip.png', 4),
   'lzw_compat.tif': ('lzw_compat.png', 0),
   'ccitt_t4_1d_alternating.tif': ('ccitt_t4_1d_alternating.png', 0),
+  // Compressed by libtiff, except for the big endian files.
+  'predictor_rgb8_deflate.tif': ('predictor_rgb8.png', 0),
+  'predictor_gray16_lzw.tif': ('predictor_gray16.png', 0),
+  'predictor_gray16_deflate_big_endian.tif': ('predictor_gray16.png', 0),
+  'gray16_deflate_big_endian.tif': ('predictor_gray16.png', 0),
+  'gray16_tiled_big_endian.tif': ('gray16_tiled.png', 0),
 };
 
-// Note: TiffEncoder copies the source's TileOffsets and TileByteCounts tags
-// into its output, so a decoded tiled TIFF doesn't survive re-encoding.
-const _roundTripBroken = {'deflate.tif', 'lzw_tiled.tif'};
+// 4 bit RGB is written as 8 bit.
+const _roundTripBroken = {'rgb4_strips.tif'};
 
 bool _listEquals(List<num> a, List<num> b) {
   if (a.length != b.length) {

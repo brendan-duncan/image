@@ -5,6 +5,7 @@ import '../../color/format.dart';
 import '../../exif/exif_tag.dart';
 import '../../exif/ifd_value.dart';
 import '../../image/image.dart';
+import '../../image/pixel.dart';
 import '../../util/_inflate.dart';
 import '../../util/bit_utils.dart';
 import '../../util/color_util.dart';
@@ -15,7 +16,6 @@ import '../_guard_decode.dart';
 import '../jpeg/jpeg_color_mode.dart';
 import '../jpeg/jpeg_data.dart';
 import '../jpeg_decoder.dart';
-import 'tiff_bit_reader.dart';
 import 'tiff_entry.dart';
 import 'tiff_fax_decoder.dart';
 import 'tiff_lzw_decoder.dart';
@@ -141,7 +141,7 @@ class TiffImage {
       return;
     }
 
-    if (colorMap != null && bitsPerSample == 8) {
+    if (colorMap != null && bitsPerSample <= 8) {
       final cm = colorMap!;
       final len = cm.length;
       for (var i = 0; i < len; ++i) {
@@ -207,7 +207,7 @@ class TiffImage {
           imageType = TiffImageType.bilevel;
         } else if (bitsPerSample == 4 && samplesPerPixel == 1) {
           imageType = TiffImageType.gray4bit;
-        } else if (bitsPerSample % 8 == 0) {
+        } else if (_isPacked || bitsPerSample % 8 == 0) {
           if (samplesPerPixel == 1) {
             imageType = TiffImageType.gray;
           } else if (samplesPerPixel == 2) {
@@ -218,7 +218,7 @@ class TiffImage {
         }
         break;
       case TiffPhotometricType.rgb:
-        if (bitsPerSample % 8 == 0) {
+        if (_isPacked || bitsPerSample % 8 == 0) {
           if (samplesPerPixel == 3) {
             imageType = TiffImageType.rgb;
           } else if (samplesPerPixel == 4) {
@@ -231,7 +231,7 @@ class TiffImage {
       case TiffPhotometricType.palette:
         if (samplesPerPixel == 1 &&
             colorMap != null &&
-            (bitsPerSample == 4 || bitsPerSample == 8 || bitsPerSample == 16)) {
+            (_isPacked || bitsPerSample == 8 || bitsPerSample == 16)) {
           imageType = TiffImageType.palette;
         }
         break;
@@ -298,6 +298,10 @@ class TiffImage {
 
   bool get isValid => width != 0 && height != 0;
 
+  // Whether a byte holds more than one sample.
+  bool get _isPacked =>
+      bitsPerSample == 1 || bitsPerSample == 2 || bitsPerSample == 4;
+
   Image decode(InputBuffer p) {
     final isFloat = sampleFormat == TiffFormat.float;
     final isInt = sampleFormat == TiffFormat.int;
@@ -334,13 +338,14 @@ class TiffImage {
         format: format,
         numChannels: numChannels,
         withPalette: hasPalette,
-        paletteFormat: format);
+        // Colors are 16 bits in the file, and scaled to 8 for smaller indices.
+        paletteFormat: _isPacked ? Format.uint8 : format);
 
     if (hasPalette) {
       final p = image.palette!;
       final cm = colorMap!;
       const numChannels = 3; // Only support RGB palettes
-      final numColors = cm.length ~/ numChannels;
+      final numColors = min(cm.length ~/ numChannels, p.numColors);
       var ri = colorMapRed;
       var gi = colorMapGreen;
       var bi = colorMapBlue;
@@ -486,10 +491,12 @@ class TiffImage {
   bool hasTag(int tag) => tags.containsKey(tag);
 
   void _decodeTile(InputBuffer p, Image image, int tileX, int tileY) {
-    // Read the data, uncompressing as needed. There are four cases:
-    // bilevel, palette-RGB, 4-bit grayscale, and everything else.
-    if (imageType == TiffImageType.bilevel) {
-      _decodeBilevelTile(p, image, tileX, tileY);
+    // Read the data, uncompressing as needed. Samples smaller than a byte are
+    // packed together. Separate planes of them aren't supported.
+    if (_isPacked &&
+        imageType != TiffImageType.invalid &&
+        (samplesPerPixel == 1 || planarConfiguration == 1)) {
+      _decodePackedTile(p, image, tileX, tileY);
       return;
     }
     if (imageType == TiffImageType.yCbCrSub) {
@@ -516,7 +523,8 @@ class TiffImage {
       if (compression == TiffCompression.none) {
         byteData = p;
       } else if (compression == TiffCompression.lzw) {
-        byteData = InputBuffer(Uint8List(bytesInThisTile));
+        byteData =
+            InputBuffer(Uint8List(bytesInThisTile), bigEndian: p.bigEndian);
         final decoder = LzwDecoder();
         try {
           decoder.decode(
@@ -524,26 +532,18 @@ class TiffImage {
         } catch (e) {
           //print(e);
         }
-        // Horizontal Differencing Predictor
-        if (predictor == 2) {
-          int count;
-          for (var j = 0; j < rows; j++) {
-            count = samplesPerPixel * (j * tileWidth + 1);
-            final len = tileWidth * samplesPerPixel;
-            for (var i = samplesPerPixel; i < len; i++) {
-              byteData[count] += byteData[count - samplesPerPixel];
-              count++;
-            }
-          }
-        }
+        _undoPredictor(byteData);
       } else if (compression == TiffCompression.packBits) {
-        byteData = InputBuffer(Uint8List(bytesInThisTile));
+        byteData =
+            InputBuffer(Uint8List(bytesInThisTile), bigEndian: p.bigEndian);
         _decodePackBits(InputBuffer.from(p, length: byteCount), bytesInThisTile,
             byteData.buffer);
       } else if (compression == TiffCompression.deflate ||
           compression == TiffCompression.zip) {
         final data = p.toList(0, byteCount);
-        byteData = InputBuffer(inflate(data, bytesInThisTile));
+        byteData =
+            InputBuffer(inflate(data, bytesInThisTile), bigEndian: p.bigEndian);
+        _undoPredictor(byteData);
       } else if (compression == TiffCompression.oldJpeg ||
           compression == TiffCompression.jpeg) {
         final tile = _decodeJpegTile(p, byteCount);
@@ -557,7 +557,11 @@ class TiffImage {
 
       final rgb = [0, 0, 0];
 
+      final dataStart = byteData.offset;
+      final rowBytes = tileWidth * samplesPerPixel * sampleBytes;
       for (var y = 0, py = outY; y < tileHeight; ++y, ++py) {
+        // The previous row can end with pixels outside of the image.
+        byteData.offset = dataStart + y * rowBytes;
         for (var x = 0, px = outX; x < tileWidth; ++x, ++px) {
           if (byteData.isEOS || px >= width || py >= height) {
             break;
@@ -1107,7 +1111,48 @@ class TiffImage {
     return out;
   }
 
-  void _decodeBilevelTile(InputBuffer p, Image image, int tileX, int tileY) {
+  // Restores the samples of a tile or strip from their differences to the pixel
+  // on their left, as LZW and Deflate data can store them.
+  void _undoPredictor(InputBuffer data) {
+    if (predictor != 2 && predictor != 3) {
+      return;
+    }
+    final bytes = data.buffer;
+    final sampleBytes = bitsPerSample >> 3;
+    final rowSamples = tileWidth * samplesPerPixel;
+    final rowBytes = rowSamples * sampleBytes;
+    // The floating point predictor differences bytes, which it first groups
+    // by their place in the sample, from the highest.
+    final isFloat = predictor == 3;
+    final size = isFloat ? 1 : sampleBytes;
+    final stride = samplesPerPixel * size;
+    final low = data.bigEndian ? size - 1 : 0;
+    final next = data.bigEndian ? -1 : 1;
+    final grouped = isFloat ? Uint8List(rowBytes) : null;
+
+    for (var row = 0; row + rowBytes <= bytes.length; row += rowBytes) {
+      for (var i = row + stride; i < row + rowBytes; i += size) {
+        var carry = 0;
+        for (var b = 0, j = i + low; b < size; ++b, j += next) {
+          carry += bytes[j] + bytes[j - stride];
+          bytes[j] = carry & 0xff;
+          carry >>= 8;
+        }
+      }
+      if (grouped != null) {
+        grouped.setRange(0, rowBytes, bytes, row);
+        for (var b = 0; b < sampleBytes; ++b) {
+          final place = data.bigEndian ? b : sampleBytes - 1 - b;
+          for (var i = 0; i < rowSamples; ++i) {
+            bytes[row + i * sampleBytes + place] = grouped[b * rowSamples + i];
+          }
+        }
+      }
+    }
+  }
+
+  // Decode a tile or strip with 1, 2 or 4 bits per sample.
+  void _decodePackedTile(InputBuffer p, Image image, int tileX, int tileY) {
     final tileIndex = tileY * tilesX + tileX;
     p.offset = tileOffsets![tileIndex];
 
@@ -1116,36 +1161,28 @@ class TiffImage {
 
     final byteCount = tileByteCounts![tileIndex];
 
+    final rows = _rowsInTile(outY);
+    final rowBytes = (tileWidth * samplesPerPixel * bitsPerSample + 7) >> 3;
+    final size = rowBytes * rows;
+
+    final isFax = compression == TiffCompression.ccittRle ||
+        compression == TiffCompression.ccittFax3 ||
+        compression == TiffCompression.ccittFax4;
+    if (isFax && (bitsPerSample != 1 || samplesPerPixel != 1)) {
+      throw ImageException('Fax compression needs 1 bit per pixel');
+    }
+
     InputBuffer byteData;
     if (compression == TiffCompression.packBits) {
-      // Since the decompressed data will still be packed
-      // 8 pixels into 1 byte, calculate bytesInThisTile
-      int bytesInThisTile;
-      if ((tileWidth % 8) == 0) {
-        bytesInThisTile = (tileWidth ~/ 8) * tileHeight;
-      } else {
-        bytesInThisTile = (tileWidth ~/ 8 + 1) * tileHeight;
-      }
-      byteData = InputBuffer(Uint8List(tileWidth * tileHeight));
-      _decodePackBits(InputBuffer.from(p, length: byteCount), bytesInThisTile,
-          byteData.buffer);
+      byteData = InputBuffer(Uint8List(size));
+      _decodePackBits(
+          InputBuffer.from(p, length: byteCount), size, byteData.buffer);
     } else if (compression == TiffCompression.lzw) {
-      byteData = InputBuffer(Uint8List(tileWidth * tileHeight));
-
-      LzwDecoder()
-          .decode(InputBuffer.from(p, length: byteCount), byteData.buffer);
-
-      // Horizontal Differencing Predictor
-      if (predictor == 2) {
-        int count;
-        for (var j = 0; j < height; j++) {
-          count = samplesPerPixel * (j * width + 1);
-          for (var i = samplesPerPixel; i < width * samplesPerPixel; i++) {
-            byteData[count] += byteData[count - samplesPerPixel];
-            count++;
-          }
-        }
-      }
+      byteData = InputBuffer(Uint8List(size));
+      try {
+        LzwDecoder()
+            .decode(InputBuffer.from(p, length: byteCount), byteData.buffer);
+      } catch (_) {}
     } else if (compression == TiffCompression.ccittRle) {
       byteData = InputBuffer(Uint8List(tileWidth * tileHeight));
       try {
@@ -1166,33 +1203,41 @@ class TiffImage {
       } catch (_) {}
     } else if (compression == TiffCompression.zip ||
         compression == TiffCompression.deflate) {
-      final data = p.toList(0, byteCount);
-      // The bits are packed 8 pixels to a byte.
-      final maxBytes = ((tileWidth + 7) >> 3) * tileHeight;
-      byteData = InputBuffer(inflate(data, maxBytes));
+      byteData = InputBuffer(inflate(p.toList(0, byteCount), size));
     } else if (compression == TiffCompression.none) {
       byteData = p;
     } else {
       throw ImageException('Unsupported Compression Type: $compression');
     }
 
-    final br = TiffBitReader(byteData);
-    final mx = image.maxChannelValue;
-    final black = isWhiteZero ? mx : 0;
-    final white = isWhiteZero ? 0 : mx;
-
-    for (var y = 0, py = outY; y < tileHeight; ++y, ++py) {
-      for (var x = 0, px = outX; x < tileWidth; ++x, ++px) {
-        if (py >= image.height || px >= image.width) {
-          break;
-        }
-        if (br.readBits(1) == 0) {
-          image.setPixelRgb(px, py, black, 0, 0);
-        } else {
-          image.setPixelRgb(px, py, white, 0, 0);
+    // Each row starts at a byte, with the first pixel in the high bits.
+    final bits = bitsPerSample;
+    final mask = (1 << bits) - 1;
+    final numSamples = min(samplesPerPixel, image.numChannels);
+    final endX = min(tileWidth, image.width - outX);
+    final endY = min(rows, image.height - outY);
+    Pixel? pixel;
+    for (var y = 0; y < endY; ++y) {
+      final row = y * rowBytes;
+      for (var x = 0; x < endX; ++x) {
+        final dst = pixel = image.getPixel(outX + x, outY + y, pixel);
+        for (var c = 0; c < numSamples; ++c) {
+          final bit = (x * samplesPerPixel + c) * bits;
+          final index = row + (bit >> 3);
+          if (index >= byteData.length) {
+            return;
+          }
+          var v = (byteData[index] >> (8 - bits - (bit & 7))) & mask;
+          if (isWhiteZero && c == 0) {
+            v = mask - v;
+          }
+          if (image.hasPalette) {
+            dst.index = v;
+          } else {
+            dst[c] = v;
+          }
         }
       }
-      br.flushByte();
     }
   }
 

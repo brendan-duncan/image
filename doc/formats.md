@@ -411,12 +411,13 @@ Uint8List encodeTiff(Image image, {bool singleFrame = false});
 Future<bool> encodeTiffFile(String path, Image image, {bool singleFrame = false});
 ```
 
-The decoder reads a wide range of TIFF files, including bilevel, palette, 16 and 32-bit integer and 16, 32
+The decoder reads a wide range of TIFF files, including 1, 2 and 4-bit, palette, 16 and 32-bit integer and 16, 32
 and 64-bit float images, which decode to the matching [format](image_data.md#formats). Multi-page TIFFs
 decode to one frame per page, with `frameType` set to `FrameType.page`. The TIFF tags are in `image.exif`.
 
 The encoder writes each frame as an uncompressed page, or only the first with `singleFrame: true`.
-16-bit, float and signed-integer images are converted to 8 bits first; 1, 2, 4 and 8-bit and palette images are written at their own bit depth.
+16-bit, float and signed-integer images are converted to 8 bits first, as are 1, 2 and 4-bit images other than
+grayscale and opaque palette images. Everything else is written at its own bit depth.
 The image's `exif.imageIfd` tags are copied into the file.
 
 ### BMP: decoding, encoding

@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import '../color/format.dart';
@@ -48,14 +49,15 @@ class TiffEncoder extends Encoder {
       ifd0.copy(image.exif.imageIfd);
     }
 
-    // Under 8 bits per channel, only 1 bit grayscale can be decoded again, so
-    // widen everything else.
-    final isBilevel = image.format == Format.uint1 &&
-        image.numChannels == 1 &&
-        !image.hasPalette;
+    // Few programs read under 8 bits per channel except for grayscale and
+    // palette images. TIFF palettes are RGB, so can't hold grayscale or alpha.
+    final keepsFormat = image.hasPalette
+        ? image.numChannels == 3 ||
+            (image.numChannels == 4 && image.every((p) => p.aNormalized == 1))
+        : image.numChannels == 1;
 
     // TODO: support encoding HDR images to TIFF.
-    if (image.isHdrFormat || (image.bitsPerChannel < 8 && !isBilevel)) {
+    if (image.isHdrFormat || (image.bitsPerChannel < 8 && !keepsFormat)) {
       image = image.convert(format: Format.uint8);
     }
 
@@ -103,11 +105,13 @@ class TiffEncoder extends Encoder {
       final p = image.palette!;
       // Only support RGB palettes
       const numCh = 3;
-      final numC = p.numColors;
+      // The map has a color for every value a pixel can have.
+      final numC = 1 << image.bitsPerChannel;
+      final numUsed = min(numC, p.numColors);
       final colorMap = Uint16List(numC * numCh);
-      for (var c = 0, ci = 0; c < numCh; ++c) {
-        for (var i = 0; i < numC; ++i) {
-          colorMap[ci++] = p.get(i, c).toInt() << 8;
+      for (var c = 0; c < numCh; ++c) {
+        for (var i = 0; i < numUsed; ++i) {
+          colorMap[c * numC + i] = p.get(i, c).toInt() << 8;
         }
       }
       ifd0['ColorMap'] = colorMap;
