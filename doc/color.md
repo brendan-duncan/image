@@ -168,6 +168,7 @@ The JPEG encoder does this for you: JPEG has no alpha, so it blends transparent 
 | PNG | Yes, gray + alpha or RGBA. |
 | WebP | Yes, lossless or lossy. |
 | TGA | Yes, written as 32-bit RGBA. |
+| farbfeld | Yes, always 16-bit RGBA. |
 | BMP | Yes, 8-bit RGBA images are written as 32-bit with an alpha mask. |
 | ICO, CUR | Yes, each image is stored as a PNG. |
 | TIFF | The 4th channel is written, but without the tag that marks it as alpha, so other programs may not treat it as transparency. |

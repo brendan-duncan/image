@@ -10,6 +10,8 @@ import 'cur_encoder.dart';
 import 'decoder.dart';
 import 'encoder.dart';
 import 'exr_decoder.dart';
+import 'farbfeld_decoder.dart';
+import 'farbfeld_encoder.dart';
 import 'gif_decoder.dart';
 import 'gif_encoder.dart';
 import 'ico_decoder.dart';
@@ -75,6 +77,9 @@ Decoder? findDecoderForNamedImage(String name) {
       n.endsWith('.ppm')) {
     return PnmDecoder();
   }
+  if (n.endsWith('.ff')) {
+    return FarbfeldDecoder();
+  }
   return null;
 }
 
@@ -112,6 +117,9 @@ Encoder? findEncoderForNamedImage(String name) {
   if (n.endsWith('.webp')) {
     return WebPEncoder();
   }
+  if (n.endsWith('.ff')) {
+    return FarbfeldEncoder();
+  }
   return null;
 }
 
@@ -131,6 +139,8 @@ Encoder? findEncoderForData(List<int> data) {
   switch (findFormatForData(data)) {
     case ImageFormat.bmp:
       return BmpEncoder();
+    case ImageFormat.farbfeld:
+      return FarbfeldEncoder();
     case ImageFormat.gif:
       return GifEncoder();
     case ImageFormat.ico:
@@ -159,6 +169,8 @@ Decoder? createDecoderForFormat(ImageFormat format) {
       return BmpDecoder();
     case ImageFormat.exr:
       return ExrDecoder();
+    case ImageFormat.farbfeld:
+      return FarbfeldDecoder();
     case ImageFormat.gif:
       return GifDecoder();
     case ImageFormat.ico:
@@ -232,6 +244,11 @@ Decoder? findDecoderForData(List<int> data) {
   final bmp = BmpDecoder();
   if (bmp.isValidFile(bytes)) {
     return bmp;
+  }
+
+  final farbfeld = FarbfeldDecoder();
+  if (farbfeld.isValidFile(bytes)) {
+    return farbfeld;
   }
 
   // Probe PNM before TGA. PnmDecoder.isValidFile requires an exact P1-P6 magic
@@ -430,6 +447,31 @@ Future<bool> encodePngFile(String path, Image image,
   }
   final bytes = PngEncoder(level: level, filter: filter)
       .encode(image, singleFrame: singleFrame);
+  return writeFile(path, bytes);
+}
+
+/// Decode a farbfeld formatted image.
+Image? decodeFarbfeld(Uint8List bytes) => FarbfeldDecoder().decode(bytes);
+
+/// Decode a farbfeld formatted image from a file. If the platform does not
+/// support dart:io, null will be returned.
+Future<Image?> decodeFarbfeldFile(String path) async {
+  final bytes = await readFile(path);
+  if (bytes == null) {
+    return null;
+  }
+  return FarbfeldDecoder().decode(bytes);
+}
+
+/// Encode an image to the farbfeld format, which is always 16-bit RGBA.
+Uint8List encodeFarbfeld(Image image) => FarbfeldEncoder().encode(image);
+
+/// Encode an [image] to a farbfeld file at the given [path].
+Future<bool> encodeFarbfeldFile(String path, Image image) async {
+  if (!supportsFileAccess()) {
+    return false;
+  }
+  final bytes = FarbfeldEncoder().encode(image);
   return writeFile(path, bytes);
 }
 

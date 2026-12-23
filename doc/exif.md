@@ -9,7 +9,8 @@ EXIF data the decoder finds is stored in `Image.exif`, and encoders that support
 | JPEG | Yes | Yes |
 | TIFF | Yes (the TIFF tags are EXIF tags) | `imageIfd` and its sub-IFDs |
 | WebP | Yes | Yes |
-| PNG, GIF, BMP, TGA, others | No | No |
+| PNG | Yes | Yes |
+| GIF, BMP, TGA, others | No | No |
 
 ```dart
 final image = await img.decodeJpgFile('photo.jpg');

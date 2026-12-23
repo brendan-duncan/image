@@ -35,6 +35,7 @@ import 'draw/draw_string_cmd.dart';
 import 'draw/fill_circle_cmd.dart';
 import 'draw/fill_cmd.dart';
 import 'draw/fill_flood_cmd.dart';
+import 'draw/fill_gradient_cmd.dart';
 import 'draw/fill_polygon_cmd.dart';
 import 'draw/fill_rect_cmd.dart';
 import 'executor.dart';
@@ -83,6 +84,7 @@ import 'formats/decode_image_cmd.dart';
 import 'formats/decode_image_file_cmd.dart';
 import 'formats/decode_named_image_cmd.dart';
 import 'formats/exr_cmd.dart';
+import 'formats/farbfeld_cmd.dart';
 import 'formats/gif_cmd.dart';
 import 'formats/ico_cmd.dart';
 import 'formats/jpg_cmd.dart';
@@ -242,6 +244,23 @@ class Command {
 
   void decodeExrFile(String path) {
     subCommand = DecodeExrFileCmd(subCommand, path);
+  }
+
+  // Farbfeld
+  void decodeFarbfeld(Uint8List data) {
+    subCommand = DecodeFarbfeldCmd(subCommand, data);
+  }
+
+  void decodeFarbfeldFile(String path) {
+    subCommand = DecodeFarbfeldFileCmd(subCommand, path);
+  }
+
+  void encodeFarbfeld() {
+    subCommand = EncodeFarbfeldCmd(subCommand);
+  }
+
+  void encodeFarbfeldFile(String path) {
+    subCommand = EncodeFarbfeldFileCmd(subCommand, path);
   }
 
   // Gif
@@ -651,6 +670,26 @@ class Command {
         maskChannel: maskChannel);
   }
 
+  void fillLinearGradient(
+      {required num x1,
+      required num y1,
+      required num x2,
+      required num y2,
+      required List<Color> colors,
+      List<num>? stops,
+      Command? mask,
+      Channel maskChannel = Channel.luminance}) {
+    subCommand = FillLinearGradientCmd(subCommand,
+        x1: x1,
+        y1: y1,
+        x2: x2,
+        y2: y2,
+        colors: colors,
+        stops: stops,
+        mask: mask,
+        maskChannel: maskChannel);
+  }
+
   void fillPolygon(
       {required List<Point> vertices,
       required Color color,
@@ -665,6 +704,24 @@ class Command {
         mask: mask,
         maskChannel: maskChannel,
         linearBlend: linearBlend);
+  }
+
+  void fillRadialGradient(
+      {required num x,
+      required num y,
+      required num radius,
+      required List<Color> colors,
+      List<num>? stops,
+      Command? mask,
+      Channel maskChannel = Channel.luminance}) {
+    subCommand = FillRadialGradientCmd(subCommand,
+        x: x,
+        y: y,
+        radius: radius,
+        colors: colors,
+        stops: stops,
+        mask: mask,
+        maskChannel: maskChannel);
   }
 
   void fillRect(

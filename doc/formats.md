@@ -24,6 +24,7 @@ an [Image](image_data.md), and encoding turns an `Image` back into file bytes.
 | [ICO](#ico-and-cur-decoding-encoding) | .ico | Yes | Yes | Multiple sizes in one file |
 | [CUR](#ico-and-cur-decoding-encoding) | .cur | No | Yes | Windows cursors |
 | [PVR](#pvr-decoding-encoding) | .pvr | Yes | Yes | PowerVR textures; PVRTC 4bpp encoding |
+| [farbfeld](#farbfeld-decoding-encoding) | .ff | Yes | Yes | 16-bit RGBA, uncompressed |
 | [PSD](#photoshop-psd-decoding-only) | .psd | Yes | No | Flattened image, or the individual layers |
 | [OpenEXR](#openexr-decoding-only) | .exr | Yes | No | High dynamic range (float) images |
 | [PNM](#pnm-decoding-only) | .pnm, .pbm, .pgm, .ppm | Yes | No | PBM, PGM and PPM |
@@ -247,7 +248,9 @@ Future<bool> encodePngFile(String path, Image image,
 PNG files decode to an image in the file's own format: 1, 2, 4 and 8-bit images use the matching uint
 format, 16-bit images are `Format.uint16`, and indexed images keep their palette. Interlaced PNGs and
 animated PNGs (APNG) are supported. The decoder keeps the ICC profile in `image.iccProfile` and the
-`tEXt` text chunks in `image.textData` (compressed `zTXt` and `iTXt` chunks aren't read). Other
+`tEXt` text chunks in `image.textData` (compressed `zTXt` and `iTXt` chunks aren't read),
+and the EXIF data in `image.exif`. Unlike with JPEGs, the EXIF orientation isn't applied while decoding; use
+[`bakeOrientation`](transform.md) for that. Other
 metadata is available from [`PngDecoder.info`](#decoder-and-encoder-classes) (a `PngInfo`): `gamma`, `pixelDimensions` (pHYs),
 `cicpData` (cICP), `bits`, `colorType`, and the APNG `frames` and `repeat` count.
 
@@ -265,7 +268,8 @@ arguments, and `singleFrame` is an argument of its `encode` method:
 The encoder writes the image's bit depth and channels: palette images as indexed PNGs, 1, 2 or 3 channels
 as gray, gray + alpha or RGB, and 4 channels as RGBA. 16-bit images are written as 16-bit PNGs. Float,
 32-bit and signed-integer images are converted to 8 bits. It also writes `image.iccProfile` (iCCP) and
-`image.textData` (tEXt chunks). EXIF data is not written to PNG files, and isn't read from them.
+`image.textData` (tEXt chunks),
+and `image.exif` (eXIf). An animation's EXIF data is that of its first frame.
 
 ```dart
 final image = img.decodePng(bytes)!;
@@ -500,6 +504,21 @@ depending on the image's channels; `PvrEncoder(format: ...)` takes a
 `rgba4`: the 2 bits per pixel formats aren't supported and don't produce valid files. PVRTC images must be
 square, with a power-of-two size.
 
+### farbfeld: decoding, encoding
+
+```dart
+Image? decodeFarbfeld(Uint8List bytes);
+
+Future<Image?> decodeFarbfeldFile(String path);
+
+Uint8List encodeFarbfeld(Image image);
+
+Future<bool> encodeFarbfeldFile(String path, Image image);
+```
+
+[farbfeld](https://tools.suckless.org/farbfeld/) is a simple uncompressed format that is always 16-bit RGBA.
+It decodes to a `Format.uint16` image with 4 channels, and other images are converted to that when encoding.
+
 ### Photoshop PSD: decoding only
 
 ```dart
@@ -586,7 +605,7 @@ property after `startDecode` or `decode`:
 | Decoder | Info |
 |---|---|
 | `JpegDecoder` | `info` (`JpegInfo`): `numComponents` |
-| `PngDecoder` | `info` (`PngInfo`): `bits`, `colorType`, `gamma`, `iccpName`, `iccpData`, `textData`, `pixelDimensions`, `cicpData`, `frames`, `repeat` |
+| `PngDecoder` | `info` (`PngInfo`): `bits`, `colorType`, `gamma`, `iccpName`, `iccpData`, `textData`, `pixelDimensions`, `cicpData`, `exif`, `frames`, `repeat` |
 | `GifDecoder` | `info` (`GifInfo`): `globalColorMap`, `frames` (`GifImageDesc`: `x`, `y`, `width`, `height`, `duration` in 1/100 s, `disposal`) |
 | `WebPDecoder` | `info` (`WebPInfo`): `format` (lossy, lossless or animated), `hasAlpha`, `hasAnimation`, `animLoopCount`, `frames` (`WebPFrame`: `x`, `y`, `width`, `height`, `duration`, …) |
 | `TiffDecoder` | `info` (`TiffInfo`): `images` (`TiffImage` per page, with `bitsPerSample`, `compression`, …) |
@@ -633,7 +652,7 @@ Encoder? findEncoderForData(List<int> data);
 Decoder? createDecoderForFormat(ImageFormat format);
 ```
 
-`ImageFormat` has the values `bmp`, `cur`, `exr`, `gif`, `ico`, `jpg`, `png`, `pnm`, `psd`, `pvr`, `tga`,
+`ImageFormat` has the values `bmp`, `cur`, `exr`, `farbfeld`, `gif`, `ico`, `jpg`, `png`, `pnm`, `psd`, `pvr`, `tga`,
 `tiff`, `webp`, `custom` and `invalid`.
 
 ```dart

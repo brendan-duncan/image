@@ -2,6 +2,7 @@ enum ImageFormat {
   bmp,
   cur,
   exr,
+  farbfeld,
   gif,
   ico,
   jpg,

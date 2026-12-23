@@ -101,13 +101,9 @@ filter:
 ```dart
 // A radial gradient mask: draw red that fades out towards the edges.
 final mask = img.Image(width: image.width, height: image.height);
-for (final p in mask) {
-  final dx = p.x - mask.width / 2;
-  final dy = p.y - mask.height / 2;
-  final d = (dx * dx + dy * dy) / (mask.width * mask.width / 4);
-  final v = (255 * (1 - d)).clamp(0, 255);
-  p.setRgb(v, v, v);
-}
+img.fillRadialGradient(mask,
+    x: mask.width / 2, y: mask.height / 2, radius: mask.width / 2,
+    colors: [img.ColorRgb8(255, 255, 255), img.ColorRgb8(0, 0, 0)]);
 img.fill(image, color: img.ColorRgb8(255, 0, 0), mask: mask);
 ```
 
@@ -300,6 +296,34 @@ img.fill(image, color: img.ColorRgba8(0, 0, 0, 0)); // clear to transparent
 ```
 
 ![fill](images/draw/fill.png)
+
+### [fillLinearGradient](https://pub.dev/documentation/image/latest/image/fillLinearGradient.html), [fillRadialGradient](https://pub.dev/documentation/image/latest/image/fillRadialGradient.html)
+
+```dart
+Image fillLinearGradient(Image image, {required num x1, required num y1,
+    required num x2, required num y2, required List<Color> colors,
+    List<num>? stops, Image? mask, Channel maskChannel = Channel.luminance})
+
+Image fillRadialGradient(Image image, {required num x, required num y,
+    required num radius, required List<Color> colors, List<num>? stops,
+    Image? mask, Channel maskChannel = Channel.luminance})
+```
+
+Fill the image with a gradient, either along the line from (`x1`, `y1`) to (`x2`, `y2`), or from the
+center (`x`, `y`) out to `radius`. Like `fill`, they replace pixels, including alpha, and a `mask` mixes
+the gradient with what's there. A gradient drawn into its own image can be used as a [mask](#masks).
+
+* `colors` are spaced evenly, unless `stops` gives a position from 0 to 1 for each, in ascending order.
+  They can be in any format, and are scaled to the image's format.
+* Pixels past either end get the color of that end.
+* Palette images throw an `ImageException`; convert them first.
+
+```dart
+img.fillLinearGradient(image,
+    x1: 0, y1: 0, x2: image.width - 1, y2: 0,
+    colors: [img.ColorRgb8(255, 0, 0), img.ColorRgb8(255, 255, 0), img.ColorRgb8(0, 0, 255)],
+    stops: [0, 0.25, 1]);
+```
 
 ### [fillFlood](https://pub.dev/documentation/image/latest/image/fillFlood.html)
 

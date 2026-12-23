@@ -88,6 +88,7 @@ void main() {
       PsdDecoder.new,
       ExrDecoder.new,
       BmpDecoder.new,
+      FarbfeldDecoder.new,
       PnmDecoder.new,
       TgaDecoder.new,
       IcoDecoder.new,
@@ -118,6 +119,7 @@ void main() {
       'tga': encodeTga(small),
       'ico': encodeIco(anim),
       'pvr': encodePvr(small),
+      'farbfeld': encodeFarbfeld(small),
     };
     for (final e in files.entries) {
       final file = e.value;
@@ -277,6 +279,7 @@ void main() {
         'ico': (encodeIco(small), IcoDecoder(maxPixels: 1000)),
         'pvr': (encodePvr(small), PvrDecoder(maxPixels: 1000)),
         'jpg': (encodeJpg(small), JpegDecoder(maxPixels: 1000)),
+        'farbfeld': (encodeFarbfeld(small), FarbfeldDecoder(maxPixels: 1000)),
       };
       for (final e in files.entries) {
         final (bytes, decoder) = e.value;
