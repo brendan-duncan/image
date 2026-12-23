@@ -1,7 +1,6 @@
 # 4.15.0
 
 * `linear` and `cubic` resizing blend all the pixels when shrinking, instead of skipping most of them.
-* Fix `encodeBmp` writing 2 bit files that couldn't be decoded, and losing the gray or alpha of low bit depth images.
 * Add `Interpolation.lanczos`.
 * Add `copyCropSquircle`.
 * Add `temperature` and `tint` to `adjustColor`.
@@ -11,6 +10,7 @@
 * Fix decoding TIFF images that use a predictor with Deflate, or with over 8 bits per channel.
 * Fix decoding compressed big endian TIFF images with over 8 bits per channel.
 * `encodeTiff` converts images under 8 bits per channel to 8 bits, except for grayscale and opaque palette images.
+* Fix `encodeBmp` writing 2 bit files that couldn't be decoded, and losing the gray or alpha of low bit depth and gray palette images.
 
 # 4.14.0
 
