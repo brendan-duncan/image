@@ -1,6 +1,7 @@
 # 4.15.0
 
 * `linear` and `cubic` resizing blend all the pixels when shrinking, instead of skipping most of them.
+* Fix `quantize` and `ditherImage` crashing or returning a black image for formats other than `uint8`.
 * Add `Interpolation.lanczos`.
 * Fix `billboard`, `dotScreen`, `stretchDistortion`, `vignette` and `copyRectify` failing on images one pixel wide or tall.
 * Add `copyCropSquircle`.

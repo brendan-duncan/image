@@ -1,5 +1,5 @@
-import '../color/format.dart';
 import '../image/image.dart';
+import '../util/_to_rgb8.dart';
 import '../util/binary_quantizer.dart';
 import '../util/neural_quantizer.dart';
 import '../util/octree_quantizer.dart';
@@ -19,12 +19,7 @@ Image quantize(
   DitherScanOrder? ditherScanOrder,
   double ditherStrength = 1.0,
 }) {
-  // The quantizers and ditherer read 8-bit red, green and blue values, so
-  // expand grayscale images, with or without a palette.
-  if (src.numChannels < 3) {
-    src = src.convert(format: Format.uint8, numChannels: 3, noAnimation: true)
-      ..frameIndex = src.frameIndex;
-  }
+  src = toRgb8(src);
 
   Quantizer quantizer;
 
