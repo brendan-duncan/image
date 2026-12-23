@@ -241,6 +241,8 @@ void main() {
 // Files holding the same picture as another file in a different encoding,
 // with the per-channel tolerance their decodes must agree within.
 const _sameAs = {
+  'predictor_float32_lzw.tif': ('predictor_float32_none.tif', 0),
+  'predictor_float32_deflate_big_endian.tif': ('predictor_float32_none.tif', 0),
   'lzw_strips.tif': ('small.tif', 0),
   // Note: the right-hand partial tiles of lzw_tiled.tif decode wrongly, so
   // it isn't compared with small.tif; see TiffImage._decodeTile.
@@ -272,6 +274,11 @@ const _pngRef = {
   'ojpeg_multi_strip.tif': ('ojpeg_multi_strip.png', 4),
   'lzw_compat.tif': ('lzw_compat.png', 0),
   'ccitt_t4_1d_alternating.tif': ('ccitt_t4_1d_alternating.png', 0),
+  // Compressed by libtiff, except for the big endian files.
+  'predictor_rgb8_deflate.tif': ('predictor_rgb8.png', 0),
+  'predictor_gray16_lzw.tif': ('predictor_gray16.png', 0),
+  'predictor_gray16_deflate_big_endian.tif': ('predictor_gray16.png', 0),
+  'gray16_deflate_big_endian.tif': ('predictor_gray16.png', 0),
 };
 
 // Note: TiffEncoder copies the source's TileOffsets and TileByteCounts tags

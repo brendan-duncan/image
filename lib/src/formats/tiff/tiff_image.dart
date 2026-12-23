@@ -523,7 +523,8 @@ class TiffImage {
       if (compression == TiffCompression.none) {
         byteData = p;
       } else if (compression == TiffCompression.lzw) {
-        byteData = InputBuffer(Uint8List(bytesInThisTile));
+        byteData =
+            InputBuffer(Uint8List(bytesInThisTile), bigEndian: p.bigEndian);
         final decoder = LzwDecoder();
         try {
           decoder.decode(
@@ -531,26 +532,18 @@ class TiffImage {
         } catch (e) {
           //print(e);
         }
-        // Horizontal Differencing Predictor
-        if (predictor == 2) {
-          int count;
-          for (var j = 0; j < rows; j++) {
-            count = samplesPerPixel * (j * tileWidth + 1);
-            final len = tileWidth * samplesPerPixel;
-            for (var i = samplesPerPixel; i < len; i++) {
-              byteData[count] += byteData[count - samplesPerPixel];
-              count++;
-            }
-          }
-        }
+        _undoPredictor(byteData);
       } else if (compression == TiffCompression.packBits) {
-        byteData = InputBuffer(Uint8List(bytesInThisTile));
+        byteData =
+            InputBuffer(Uint8List(bytesInThisTile), bigEndian: p.bigEndian);
         _decodePackBits(InputBuffer.from(p, length: byteCount), bytesInThisTile,
             byteData.buffer);
       } else if (compression == TiffCompression.deflate ||
           compression == TiffCompression.zip) {
         final data = p.toList(0, byteCount);
-        byteData = InputBuffer(inflate(data, bytesInThisTile));
+        byteData =
+            InputBuffer(inflate(data, bytesInThisTile), bigEndian: p.bigEndian);
+        _undoPredictor(byteData);
       } else if (compression == TiffCompression.oldJpeg ||
           compression == TiffCompression.jpeg) {
         final tile = _decodeJpegTile(p, byteCount);
@@ -1112,6 +1105,46 @@ class TiffImage {
       out[offset] = 0xd9;
     }
     return out;
+  }
+
+  // Restores the samples of a tile or strip from their differences to the pixel
+  // on their left, as LZW and Deflate data can store them.
+  void _undoPredictor(InputBuffer data) {
+    if (predictor != 2 && predictor != 3) {
+      return;
+    }
+    final bytes = data.buffer;
+    final sampleBytes = bitsPerSample >> 3;
+    final rowSamples = tileWidth * samplesPerPixel;
+    final rowBytes = rowSamples * sampleBytes;
+    // The floating point predictor differences bytes, which it first groups
+    // by their place in the sample, from the highest.
+    final isFloat = predictor == 3;
+    final size = isFloat ? 1 : sampleBytes;
+    final stride = samplesPerPixel * size;
+    final low = data.bigEndian ? size - 1 : 0;
+    final next = data.bigEndian ? -1 : 1;
+    final grouped = isFloat ? Uint8List(rowBytes) : null;
+
+    for (var row = 0; row + rowBytes <= bytes.length; row += rowBytes) {
+      for (var i = row + stride; i < row + rowBytes; i += size) {
+        var carry = 0;
+        for (var b = 0, j = i + low; b < size; ++b, j += next) {
+          carry += bytes[j] + bytes[j - stride];
+          bytes[j] = carry & 0xff;
+          carry >>= 8;
+        }
+      }
+      if (grouped != null) {
+        grouped.setRange(0, rowBytes, bytes, row);
+        for (var b = 0; b < sampleBytes; ++b) {
+          final place = data.bigEndian ? b : sampleBytes - 1 - b;
+          for (var i = 0; i < rowSamples; ++i) {
+            bytes[row + i * sampleBytes + place] = grouped[b * rowSamples + i];
+          }
+        }
+      }
+    }
   }
 
   // Decode a tile or strip with 1, 2 or 4 bits per sample.

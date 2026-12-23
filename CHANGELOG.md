@@ -7,6 +7,8 @@
 * Add `barrelDistortion`, for barrel, pincushion and mustache distortion.
 * Decode TIFF images with 2 and 4 bits per channel, and 1, 2 and 4 bit palettes.
 * Fix decoding some tiled 1 bit TIFF images.
+* Fix decoding TIFF images that use a predictor with Deflate, or with over 8 bits per channel.
+* Fix decoding compressed big endian TIFF images with over 8 bits per channel.
 * `encodeTiff` converts images under 8 bits per channel to 8 bits, except for grayscale and opaque palette images.
 
 # 4.14.0
