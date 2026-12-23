@@ -8,6 +8,8 @@ import '../util/_without_palette.dart';
 import '../util/image_exception.dart';
 
 /// Returns a resized and square cropped copy of the [src] image of [size] size.
+/// Every frame is cropped to the same size, even if their sizes are different,
+/// such as those of an icon.
 ///
 /// If [linearBlend] is true, the colors, taken as sRGB, are blended as linear
 /// light, which is slower but keeps fine bright details, such as text or
@@ -42,31 +44,32 @@ Image copyResizeCropSquare(Image src,
     interpolation = Interpolation.nearest;
   }
 
-  var height = size;
-  var width = size;
-  if (src.width < src.height) {
-    height = (size * (src.height / src.width)).toInt();
-  } else if (src.width > src.height) {
-    width = (size * (src.width / src.height)).toInt();
-  }
-
-  final dy = src.height / height;
-  final dx = src.width / width;
-
-  final xOffset = (width - size) ~/ 2;
-  final yOffset = (height - size) ~/ 2;
-
-  final scaleX =
-      interpolation == Interpolation.nearest ? Int32List(size) : null;
-
-  if (scaleX != null) {
-    for (var x = 0; x < size; ++x) {
-      scaleX[x] = ((x + xOffset) * dx).toInt();
-    }
-  }
-
   Image? firstFrame;
   for (final frame in src.frames) {
+    // Frames can have different sizes, such as those of an icon.
+    var height = size;
+    var width = size;
+    if (frame.width < frame.height) {
+      height = (size * (frame.height / frame.width)).toInt();
+    } else if (frame.width > frame.height) {
+      width = (size * (frame.width / frame.height)).toInt();
+    }
+
+    final dy = frame.height / height;
+    final dx = frame.width / width;
+
+    final xOffset = (width - size) ~/ 2;
+    final yOffset = (height - size) ~/ 2;
+
+    final scaleX =
+        interpolation == Interpolation.nearest ? Int32List(size) : null;
+
+    if (scaleX != null) {
+      for (var x = 0; x < size; ++x) {
+        scaleX[x] = ((x + xOffset) * dx).toInt();
+      }
+    }
+
     // addFrame() copied first cropped frame, so later frames had duration
     // and palette of first frame
     final dst =

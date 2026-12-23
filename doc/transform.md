@@ -142,7 +142,8 @@ Image copyResizeCropSquare(Image src, {required int size,
 
 Returns a `size` x `size` square copy: the image is scaled so its shorter side is `size`, and
 the center of the longer side is cropped. This is the usual way to make square avatars and
-thumbnails. A `size` of 0 or less throws an `ImageException`.
+thumbnails. A `size` of 0 or less throws an `ImageException`. Frames of different sizes, such as those
+of an icon, are all cropped to `size` x `size`.
 
 `radius` rounds the corners, leaving them transparent, and `antialias` smooths the rounded
 edges. To get transparent corners, the image needs an alpha channel (see the
