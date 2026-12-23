@@ -26,7 +26,7 @@ The others modify the image you pass in.
 |---|---|
 | [copyResize](#copyresize), [copyResizeCropSquare](#copyresizecropsquare) | New image |
 | [resize](#resize) | Modifies the image in place when it can, otherwise returns a new image. Always use the return value. |
-| [copyCrop](#copycrop), [copyCropCircle](#copycropcircle) | New image |
+| [copyCrop](#copycrop), [copyCropCircle](#copycropcircle), [copyCropSquircle](#copycropsquircle) | New image |
 | [copyRotate](#copyrotate) | New image |
 | [copyFlip](#flip-and-copyflip) | New image |
 | [flip, flipHorizontal, flipVertical, flipHorizontalVertical](#flip-and-copyflip) | Modifies the image in place and returns it |
@@ -44,7 +44,8 @@ animated GIF gives you an animated result.
 When an image's pixels are whole bytes (all formats except the 1, 2 and 4 bit ones),
 cropping, flipping, rotating by 90, 180 or 270 degrees, nearest-neighbor resizing, and
 compositing with `BlendMode.direct` copy pixel bytes directly instead of reading and writing
-each pixel as a color. Resizing 8-bit images with the other interpolations also works on the bytes. These operations are the fastest way to transform an image.
+each pixel as a color. Resizing 8-bit images with the other interpolations also works on the
+bytes. These operations are the fastest way to transform an image.
 
 To run transforms in a background isolate, use the [Command API](commands.md), which has
 methods for most of these functions.
@@ -233,9 +234,32 @@ final circle = img.copyCropCircle(image.convert(numChannels: 4));
 
 ![copyCropCircle](images/transform/copyCropCircle.png)
 
+### [copyCropSquircle](https://pub.dev/documentation/image/latest/image/copyCropSquircle.html)
+
+```dart
+Image copyCropSquircle(Image src, {int? size, int? centerX, int? centerY,
+    num exponent = 5, bool antialias = true})
+```
+
+Returns a `size` x `size` image containing a squircle of `src`: a square whose sides curve smoothly
+into its corners, as used for app icons. Pixels outside the squircle are transparent.
+
+* `size` defaults to the shorter side, and `centerX` and `centerY` to the center of the image.
+* `exponent` is the shape of the corners. 2 is a circle, and higher values are squarer. The default,
+  5, is close to the shape of iOS and macOS icons.
+* `antialias` (on by default) smooths the edge.
+
+```dart
+final icon = img.copyCropSquircle(image.convert(numChannels: 4));
+```
+
+![copyCropSquircle](images/transform/copyCropSquircle.png)
+
+For a rectangle with circular corners, use the `radius` of [copyCrop](#copycrop).
+
 #### Transparent corners
 
-Rounded crops, circle crops, rotations and expanded canvases make pixels transparent by setting
+Rounded crops, circle and squircle crops, rotations and expanded canvases make pixels transparent by setting
 their alpha. An image without an alpha channel (such as a decoded JPEG, which has 3 channels)
 can't store that, so those pixels come out black. Convert to 4 channels first, and save to a
 format that keeps alpha, such as PNG or WebP:
