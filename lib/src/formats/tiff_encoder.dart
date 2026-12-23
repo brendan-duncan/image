@@ -48,8 +48,14 @@ class TiffEncoder extends Encoder {
       ifd0.copy(image.exif.imageIfd);
     }
 
+    // Under 8 bits per channel, only 1 bit grayscale can be decoded again, so
+    // widen everything else.
+    final isBilevel = image.format == Format.uint1 &&
+        image.numChannels == 1 &&
+        !image.hasPalette;
+
     // TODO: support encoding HDR images to TIFF.
-    if (image.isHdrFormat) {
+    if (image.isHdrFormat || (image.bitsPerChannel < 8 && !isBilevel)) {
       image = image.convert(format: Format.uint8);
     }
 

@@ -5,6 +5,7 @@
 * Add `copyCropSquircle`.
 * Add `temperature` and `tint` to `adjustColor`.
 * Add `barrelDistortion`, for barrel, pincushion and mustache distortion.
+* Fix `encodeTiff` writing files under 8 bits per channel that couldn't be decoded.
 
 # 4.14.0
 
