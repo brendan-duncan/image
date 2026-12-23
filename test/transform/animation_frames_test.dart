@@ -6,6 +6,7 @@ import '../_test_util.dart';
 final _operations = <String, Image Function(Image)>{
   'trim': (image) => trim(image, mode: TrimMode.transparent),
   'copyCropCircle': copyCropCircle,
+  'copyCropSquircle': copyCropSquircle,
   'copyRotate 90': (image) => copyRotate(image, angle: 90),
   'copyRotate 180': (image) => copyRotate(image, angle: 180),
   'copyRotate 270': (image) => copyRotate(image, angle: 270),
@@ -47,6 +48,7 @@ final _operations = <String, Image Function(Image)>{
   'gaussianBlur': (image) => gaussianBlur(image, radius: 2),
   'pixelate': (image) => pixelate(image, size: 3),
   'sepia': sepia,
+  'barrelDistortion': barrelDistortion,
 };
 
 Image _animation(String name) {
@@ -107,6 +109,8 @@ void main() {
 
     for (final operation in <String, Image Function(Image)>{
       'copyCropCircle': copyCropCircle,
+      'copyCropSquircle': copyCropSquircle,
+      'barrelDistortion': barrelDistortion,
       'copyResizeCropSquare with radius': (image) =>
           copyResizeCropSquare(image, size: 16, radius: 4),
       'copyRotate linear': (image) =>

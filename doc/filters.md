@@ -30,7 +30,7 @@ void main() async {
   [emboss](#emboss), [billboard](#billboard), [colorHalftone](#colorhalftone), [dotScreen](#dotscreen),
   [pixelate](#pixelate), [hexagonPixelate](#hexagonpixelate),
   [chromaticAberration](#chromaticaberration), [vignette](#vignette), [dropShadow](#dropshadow)
-- [Distortion](#distortion): [bulgeDistortion](#bulgedistortion),
+- [Distortion](#distortion): [barrelDistortion](#barreldistortion), [bulgeDistortion](#bulgedistortion),
   [stretchDistortion](#stretchdistortion)
 - [Noise](#noise)
 - [HDR and tone mapping](#hdr-and-tone-mapping): [hdrToLdr](#hdrtoldr),
@@ -108,8 +108,8 @@ img.grayscale(image, amount: 0.5); // Half desaturated.
 
 ### Linear blending
 
-`gaussianBlur`, `smooth`, `separableConvolution`, `pixelate`, `vignette`, `bulgeDistortion` and
-`stretchDistortion` take `linearBlend` (default `false`). When it's `true`, colors are taken as sRGB
+`gaussianBlur`, `smooth`, `separableConvolution`, `pixelate`, `vignette`, `barrelDistortion`,
+`bulgeDistortion` and `stretchDistortion` take `linearBlend` (default `false`). When it's `true`, colors are taken as sRGB
 and averaged as linear light, so blurred images keep their bright details instead of darkening
 them. Alpha isn't converted to linear light, but is still blurred or averaged as without it. It's slower (roughly 2x for `gaussianBlur`). The distortions use it only
 when interpolating, not with `Interpolation.nearest`.
@@ -149,7 +149,7 @@ await cmd.executeThread();
 ```dart
 Image adjustColor(Image src, {Color? blacks, Color? whites, Color? mids,
     num? contrast, num? saturation, num? brightness, num? gamma, num? exposure,
-    num? hue, num amount = 1, Image? mask, Channel maskChannel = Channel.luminance})
+    num? hue, num? temperature, num? tint, num amount = 1, Image? mask, Channel maskChannel = Channel.luminance})
 ```
 
 ![adjustColor](images/filter/adjustColor.png)
@@ -159,6 +159,8 @@ applied in the order listed below.
 
 | Parameter | Description |
 | --- | --- |
+| `temperature` | White balance from -1, cooler (blue), to 1, warmer (orange). 0 is unchanged. Grays keep their brightness. |
+| `tint` | White balance from -1, green, to 1, magenta. 0 is unchanged. |
 | `blacks`, `whites`, `mids` | A levels adjustment, with the black, white and mid levels given as colors (so each channel can be adjusted separately). Pass all three together. |
 | `brightness` | Multiplies the colors: 0 is black, 1 is unchanged, above 1 is brighter. |
 | `saturation` | 0 is grayscale, 1 is unchanged, above 1 is more saturated. |
@@ -171,6 +173,7 @@ applied in the order listed below.
 ```dart
 img.adjustColor(image, saturation: 1.3, contrast: 1.1, brightness: 1.05);
 img.adjustColor(image, hue: 30);
+img.adjustColor(image, temperature: 0.3); // Warmer.
 ```
 
 ### [colorOffset](https://pub.dev/documentation/image/latest/image/colorOffset.html)
@@ -756,6 +759,34 @@ final withShadow = img.dropShadow(logo, 5, 5, 10);
 ```
 
 ## Distortion
+
+### [barrelDistortion](https://pub.dev/documentation/image/latest/image/barrelDistortion.html)
+
+```dart
+Image barrelDistortion(Image src, {num k1 = 0.2, num k2 = 0, num zoom = 1,
+    num? centerX, num? centerY, Interpolation interpolation = Interpolation.nearest,
+    bool linearBlend = false, Image? mask, Channel maskChannel = Channel.luminance})
+```
+
+![barrelDistortion](images/filter/barrelDistortion.png)
+
+Applies the distortion of a lens, or corrects it with the opposite one. A pixel at distance `r` from
+the center gets the color found at `r * (1 + k1 * r^2 + k2 * r^4) / zoom`, where `r` is 1 at half the
+diagonal of the image.
+
+| Distortion | Values |
+| --- | --- |
+| Barrel: straight lines bend outward | Positive `k1` |
+| Pincushion: straight lines bend inward | Negative `k1` |
+| Mustache: barrel near the center and pincushion near the edges, or the reverse | `k1` and `k2` with different signs |
+
+Pixels that come from outside the image are transparent, or black without an alpha channel. `zoom`
+magnifies the result: `1 + k1 + k2` keeps the corners of the image in the corners, so barrel
+distortion leaves no empty pixels.
+
+```dart
+img.barrelDistortion(image, k1: 0.3, zoom: 1.3, interpolation: img.Interpolation.linear);
+```
 
 ### [bulgeDistortion](https://pub.dev/documentation/image/latest/image/bulgeDistortion.html)
 

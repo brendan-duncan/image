@@ -40,6 +40,7 @@ import 'draw/fill_polygon_cmd.dart';
 import 'draw/fill_rect_cmd.dart';
 import 'executor.dart';
 import 'filter/adjust_color_cmd.dart';
+import 'filter/barrel_distortion_cmd.dart';
 import 'filter/billboard_cmd.dart';
 import 'filter/bleach_bypass_cmd.dart';
 import 'filter/bulge_distortion_cmd.dart';
@@ -103,6 +104,7 @@ import 'image/image_cmd.dart';
 import 'transform/bake_orientation_cmd.dart';
 import 'transform/copy_crop_circle_cmd.dart';
 import 'transform/copy_crop_cmd.dart';
+import 'transform/copy_crop_squircle_cmd.dart';
 import 'transform/copy_expand_canvas_cmd.dart';
 import 'transform/copy_flip_cmd.dart';
 import 'transform/copy_rectify_cmd.dart';
@@ -758,6 +760,8 @@ class Command {
       num? gamma,
       num? exposure,
       num? hue,
+      num? temperature,
+      num? tint,
       num amount = 1,
       Command? mask,
       Channel maskChannel = Channel.luminance}) {
@@ -771,9 +775,33 @@ class Command {
         gamma: gamma,
         exposure: exposure,
         hue: hue,
+        temperature: temperature,
+        tint: tint,
         amount: amount,
         mask: mask,
         maskChannel: maskChannel);
+  }
+
+  void barrelDistortion(
+      {num k1 = 0.2,
+      num k2 = 0,
+      num zoom = 1,
+      num? centerX,
+      num? centerY,
+      Interpolation interpolation = Interpolation.nearest,
+      Command? mask,
+      Channel maskChannel = Channel.luminance,
+      bool linearBlend = false}) {
+    subCommand = BarrelDistortionCmd(subCommand,
+        k1: k1,
+        k2: k2,
+        zoom: zoom,
+        centerX: centerX,
+        centerY: centerY,
+        interpolation: interpolation,
+        mask: mask,
+        maskChannel: maskChannel,
+        linearBlend: linearBlend);
   }
 
   void billboard(
@@ -1223,6 +1251,20 @@ class Command {
         radius: radius,
         centerX: centerX,
         centerY: centerY,
+        antialias: antialias);
+  }
+
+  void copyCropSquircle(
+      {int? size,
+      int? centerX,
+      int? centerY,
+      num exponent = 5,
+      bool antialias = true}) {
+    subCommand = CopyCropSquircleCmd(subCommand,
+        size: size,
+        centerX: centerX,
+        centerY: centerY,
+        exponent: exponent,
         antialias: antialias);
   }
 

@@ -42,6 +42,12 @@ import '_rgb_lut.dart';
 /// 0 will have no affect, and a [hue] of 45 will shift the hue of all colors
 /// by 45 degrees.
 ///
+/// [temperature] and [tint] adjust the white balance, before the other
+/// adjustments, keeping the brightness of grays. [temperature] goes from -1,
+/// cooler (blue), to 1, warmer (orange), and [tint] from -1, green, to 1,
+/// magenta. At 0 the image is unmodified. They have no effect on images with
+/// fewer than 3 channels.
+///
 /// [amount] controls how much affect this filter has on the [src] image, where
 /// 0.0 has no effect and 1.0 has full effect.
 ///
@@ -55,6 +61,8 @@ Image adjustColor(Image src,
     num? gamma,
     num? exposure,
     num? hue,
+    num? temperature,
+    num? tint,
     num amount = 1,
     Image? mask,
     Channel maskChannel = Channel.luminance}) {
@@ -103,16 +111,31 @@ Image adjustColor(Image src,
     exposure = pow(2.0, exposure);
   }
 
+  // White balance scales each channel.
+  var rGain = 1.0;
+  var gGain = 1.0;
+  var bGain = 1.0;
+  if ((temperature ?? 0) != 0 || (tint ?? 0) != 0) {
+    final t = (temperature ?? 0).clamp(-1, 1) / 2;
+    rGain = pow(2.0, t).toDouble();
+    gGain = pow(2.0, -(tint ?? 0).clamp(-1, 1) / 2).toDouble();
+    bGain = pow(2.0, -t).toDouble();
+    final gray = getLuminanceRgb(rGain, gGain, bGain).toDouble();
+    rGain /= gray;
+    gGain /= gray;
+    bGain /= gray;
+  }
+
   final hsv = <num>[0.0, 0.0, 0.0];
 
   // Without saturation and hue, each channel only depends on itself, so for
   // RGB(A) uint8 images lookup tables give the same result, computed with the
   // same steps as the per-pixel code below.
-  Uint8List channelLut(num bl, num wh, num md) {
+  Uint8List channelLut(double gain, num bl, num wh, num md) {
     final lut = Uint8List(256);
     for (var v = 0; v < 256; ++v) {
       final num o = v / 255;
-      var c = o;
+      num c = o * gain;
       if (useBlacksWhitesMids) {
         c = pow((c + bl) * wh, md);
       }
@@ -140,14 +163,15 @@ Image adjustColor(Image src,
     if (useLut && frame.format == Format.uint8 && frame.numChannels >= 3) {
       applyRgbLut(
           frame,
-          channelLut(useBlacksWhitesMids ? br : 0, useBlacksWhitesMids ? wr : 0,
-              useBlacksWhitesMids ? mr : 0),
-          channelLut(useBlacksWhitesMids ? bg : 0, useBlacksWhitesMids ? wg : 0,
-              useBlacksWhitesMids ? mg : 0),
-          channelLut(useBlacksWhitesMids ? bb : 0, useBlacksWhitesMids ? wb : 0,
-              useBlacksWhitesMids ? mb : 0));
+          channelLut(rGain, useBlacksWhitesMids ? br : 0,
+              useBlacksWhitesMids ? wr : 0, useBlacksWhitesMids ? mr : 0),
+          channelLut(gGain, useBlacksWhitesMids ? bg : 0,
+              useBlacksWhitesMids ? wg : 0, useBlacksWhitesMids ? mg : 0),
+          channelLut(bGain, useBlacksWhitesMids ? bb : 0,
+              useBlacksWhitesMids ? wb : 0, useBlacksWhitesMids ? mb : 0));
       continue;
     }
+    final hasColor = frame.numChannels >= 3;
     for (final p in frame) {
       final or = p.rNormalized;
       final og = p.gNormalized;
@@ -156,6 +180,12 @@ Image adjustColor(Image src,
       var r = or;
       var g = og;
       var b = ob;
+
+      if (hasColor) {
+        r *= rGain;
+        g *= gGain;
+        b *= bGain;
+      }
 
       if (useBlacksWhitesMids) {
         r = pow((r + br) * wr, mr);

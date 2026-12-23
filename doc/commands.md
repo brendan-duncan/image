@@ -328,7 +328,8 @@ See [Image Processing](filters.md). Every filter with a `mask` parameter also ta
 
 | Command |
 |---|
-| `adjustColor({Color? blacks, Color? whites, Color? mids, num? contrast, num? saturation, num? brightness, num? gamma, num? exposure, num? hue, num amount = 1, Command? mask})` |
+| `adjustColor({Color? blacks, Color? whites, Color? mids, num? contrast, num? saturation, num? brightness, num? gamma, num? exposure, num? hue, num? temperature, num? tint, num amount = 1, Command? mask})` |
+| `barrelDistortion({num k1 = 0.2, num k2 = 0, num zoom = 1, num? centerX, num? centerY, Interpolation interpolation = Interpolation.nearest, Command? mask, bool linearBlend = false})` |
 | `billboard({num grid = 10, num amount = 1, Command? mask})` |
 | `bleachBypass({num amount = 1, Command? mask})` |
 | `bulgeDistortion({int? centerX, int? centerY, num? radius, num scale = 0.5, Interpolation interpolation = Interpolation.nearest, Command? mask, bool linearBlend = false})` |
@@ -379,6 +380,7 @@ See [Transform Functions](transform.md).
 | `bakeOrientation()` |
 | `copyCrop({required int x, required int y, required int width, required int height, num radius = 0, bool antialias = true})` |
 | `copyCropCircle({int? radius, int? centerX, int? centerY, bool antialias = true})` |
+| `copyCropSquircle({int? size, int? centerX, int? centerY, num exponent = 5, bool antialias = true})` |
 | `copyExpandCanvas({int? newWidth, int? newHeight, int? padding, ExpandCanvasPosition position = ExpandCanvasPosition.center, Color? backgroundColor, Image? toImage})` |
 | `copyFlip({required FlipDirection direction})` |
 | `copyRectify({required Point topLeft, required Point topRight, required Point bottomLeft, required Point bottomRight, Interpolation interpolation = Interpolation.nearest, bool linearBlend = false})` |

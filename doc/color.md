@@ -99,7 +99,7 @@ These functions, and their [Command](commands.md) equivalents, take `linearBlend
 | Kind | Functions |
 |---|---|
 | Transforms | `copyResize`, `resize`, `copyResizeCropSquare`, `copyRotate`, `copyRectify` |
-| Filters | `gaussianBlur`, `separableConvolution`, `smooth`, `pixelate`, `vignette`, `bulgeDistortion`, `stretchDistortion` |
+| Filters | `gaussianBlur`, `separableConvolution`, `smooth`, `pixelate`, `vignette`, `barrelDistortion`, `bulgeDistortion`, `stretchDistortion` |
 | Drawing | `drawPixel`, `drawLine`, `drawRect`, `drawCircle`, `fillCircle`, `drawPolygon`, `fillPolygon`, `drawChar`, `drawString`, `compositeImage` |
 
 How it works:

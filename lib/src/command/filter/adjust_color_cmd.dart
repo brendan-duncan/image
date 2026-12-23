@@ -13,6 +13,8 @@ class AdjustColorCmd extends Command {
   final num? _gamma;
   final num? exposure;
   final num? hue;
+  final num? temperature;
+  final num? tint;
   final num amount;
   final Command? mask;
   final Channel maskChannel;
@@ -27,6 +29,8 @@ class AdjustColorCmd extends Command {
       num? gamma,
       this.exposure,
       this.hue,
+      this.temperature,
+      this.tint,
       this.amount = 1,
       this.mask,
       this.maskChannel = Channel.luminance})
@@ -49,6 +53,8 @@ class AdjustColorCmd extends Command {
             gamma: _gamma,
             exposure: exposure,
             hue: hue,
+            temperature: temperature,
+            tint: tint,
             amount: amount,
             mask: maskImg,
             maskChannel: maskChannel)
