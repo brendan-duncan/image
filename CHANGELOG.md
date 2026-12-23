@@ -1,4 +1,4 @@
-# 4.13.2
+# 4.14.0
 
 * Decode BMP BI_RLE8 and BI_RLE4 images.
 * Decode GIFs that have no color table, using a grayscale palette.
@@ -11,9 +11,13 @@
 * Fix 1 channel images having 30% of their `luminance`, which weakened masks.
 * Fix `grayscale`, `sepia`, `luminanceThreshold`, `bleachBypass` and `remapColors` darkening 1 channel images.
 * Fix EXIF sub-directories written without the offset that ends them, which some readers report as corrupt.
+* JPEG chroma is upsampled smoothly, matching libjpeg; `JpegDecoder(fancyUpsampling: false)` keeps the old blocky upsampling.
+* Fix progressive JPEGs decoding with slightly wrong detail.
 * Fix JPEG encoding of grayscale and grayscale-alpha images.
 * Fix JPEG encoding of images with a 16 bit or float palette.
 * Fix GIF encoding and `quantize` turning grayscale images red and giving grayscale-alpha images wrong gray levels.
+* Fix GIF encoding of images that aren't 8 bit.
+* Fix 24 bit BMP encoding for readers that don't support bitfields.
 * Fix TIFF encoding keeping stale tile and layout tags from the source EXIF, which macOS rejected.
 * `encodeTiff` writes every frame as a page; it dropped all but the first.
 * `linear`, `cubic` and `average` resizing, rotating and rectifying weight color by alpha, so transparent pixels no longer leave a colored fringe.
@@ -25,14 +29,14 @@
 * Fix TIFF PackBits strips failing when the last strip is partial.
 * Decode TIFF YCbCr images with chroma subsampling, and convert 1x1 YCbCr to RGB.
 * Decode TIFF old-style JPEG with one scan split across strips, and LZW from before libtiff 5.
-* `hsvToRgb` and `adjustColor` hue no longer hang on huge or infinite hues, or throw on NaN.
+* `hsvToRgb` and `adjustColor` hue no longer hang on huge or infinite hues, or throw on NaN; a hue of 360 is red.
 * Fix TIFF Group 3 and 4 fax lines that change color at every pixel.
 * Fix 16 bit binary PGM and PPM decoding.
 * PNM samples are scaled by maxval; PBM 1 is black; decode binary PBM (P4) and headers without line breaks.
 * Fix TIFF encoding of images with 4 bytes or less of pixel data decoding as black.
 * Fix `convert` from 2 bit to 8 bit scaling to 225 instead of 255.
 * Decode TIFF images with JPEG compression, including JPEGTables, tiles and separate planes.
-* Fix copying pixels between palette images with different palettes.
+* Fix `copyCrop` of 1, 2 and 4 bit palette images, and copying pixels between images with different palettes.
 * Fix `convert` from 4 bit to 2 bit and to float overflowing the range.
 * `convert` maps the maximum and minimum of every integer format to those of the target.
 * Fix 8 bit BMP encoding declaring 255 palette colors instead of 256, so `decodeBmp` read white grayscale pixels as black.

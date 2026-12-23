@@ -171,7 +171,7 @@ The JPEG encoder does this for you: JPEG has no alpha, so it blends transparent 
 | farbfeld | Yes, always 16-bit RGBA. |
 | BMP | Yes, 8-bit RGBA images are written as 32-bit with an alpha mask. |
 | ICO, CUR | Yes, each image is stored as a PNG. |
-| TIFF | The 4th channel is written, but without the tag that marks it as alpha, so other programs may not treat it as transparency. |
+| TIFF | Yes, as unassociated (straight) alpha. The alpha of palette colors is lost. |
 | GIF | Only for palette images: the first palette color with an alpha of 0 is written as the transparent color, and partial transparency is lost. An RGBA image is quantized to an opaque palette, so its transparency is lost. |
 | JPEG | No. Blended over the background color, as above. |
 
