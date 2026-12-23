@@ -141,17 +141,59 @@ void main() {
             final decoded = decodeTiff(encodeTiff(image))!;
 
             final reason = '$format, $numChannels channels, $withPalette';
+            final keepsFormat = withPalette || numChannels == 1;
+            expect(decoded.format, keepsFormat ? format : Format.uint8,
+                reason: reason);
+            expect(decoded.hasPalette, withPalette, reason: reason);
             for (final p in image) {
               final q = decoded.getPixel(p.x, p.y);
               for (var c = 0; c < numChannels; ++c) {
                 final expected =
                     withPalette ? [p.r, p.g, p.b, p.a][c] / 255 : p[c] / max;
-                expect(q[c] / q.maxChannelValue, closeTo(expected, 0.01),
+                final actual = withPalette ? [q.r, q.g, q.b, q.a][c] : q[c];
+                expect(actual / q.maxChannelValue, closeTo(expected, 0.01),
                     reason: reason);
               }
             }
           }
         }
+      }
+    });
+
+    test('low bit depth palettes with transparency are expanded', () {
+      final image = Image(
+          width: 4,
+          height: 1,
+          format: Format.uint2,
+          numChannels: 4,
+          withPalette: true);
+      image.palette!
+        ..setRgba(0, 10, 20, 30, 0)
+        ..setRgba(1, 40, 50, 60, 255);
+      image.setPixelIndex(1, 0, 1);
+      final decoded = decodeTiff(encodeTiff(image))!;
+      expect(decoded.hasPalette, isFalse);
+      expect(decoded.getPixel(0, 0).toList(), [10, 20, 30, 0]);
+      expect(decoded.getPixel(1, 0).toList(), [40, 50, 60, 255]);
+    });
+
+    test('the color map has a color for every pixel value', () {
+      for (final (format, count) in [
+        (Format.uint1, 2),
+        (Format.uint2, 4),
+        (Format.uint4, 16),
+        (Format.uint8, 256)
+      ]) {
+        final image = Image(
+            width: 3,
+            height: 1,
+            format: format,
+            palette: PaletteUint8(2, 3)..setRgb(1, 10, 20, 30))
+          ..setPixelIndex(1, 0, 1);
+        final bytes = encodeTiff(image);
+        final ifd = ExifData.fromInputBuffer(InputBuffer(bytes)).imageIfd;
+        expect(ifd['ColorMap']!.length, count * 3);
+        expect(decodeTiff(bytes)!.getPixel(1, 0).toList(), [10, 20, 30]);
       }
     });
   });

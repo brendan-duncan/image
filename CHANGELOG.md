@@ -5,7 +5,9 @@
 * Add `copyCropSquircle`.
 * Add `temperature` and `tint` to `adjustColor`.
 * Add `barrelDistortion`, for barrel, pincushion and mustache distortion.
-* Fix `encodeTiff` writing files under 8 bits per channel that couldn't be decoded.
+* Decode TIFF images with 2 and 4 bits per channel, and 1, 2 and 4 bit palettes.
+* Fix decoding some tiled 1 bit TIFF images.
+* `encodeTiff` converts images under 8 bits per channel to 8 bits, except for grayscale and opaque palette images.
 
 # 4.14.0
 

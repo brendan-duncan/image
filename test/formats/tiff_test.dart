@@ -276,7 +276,9 @@ const _pngRef = {
 
 // Note: TiffEncoder copies the source's TileOffsets and TileByteCounts tags
 // into its output, so a decoded tiled TIFF doesn't survive re-encoding.
-const _roundTripBroken = {'deflate.tif', 'lzw_tiled.tif'};
+//
+// 4 bit RGB is written as 8 bit.
+const _roundTripBroken = {'deflate.tif', 'lzw_tiled.tif', 'rgb4_strips.tif'};
 
 bool _listEquals(List<num> a, List<num> b) {
   if (a.length != b.length) {
