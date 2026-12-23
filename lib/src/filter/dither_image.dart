@@ -5,6 +5,7 @@ import '../color/format.dart';
 
 import '../image/image.dart';
 import '../image/palette_uint8.dart';
+import '../util/_to_rgb8.dart';
 import '../util/_without_palette.dart';
 import '../util/neural_quantizer.dart';
 import '../util/quantizer.dart';
@@ -186,6 +187,7 @@ Image ditherImage(
   if (image.hasPalette) {
     image = withoutPalette(image);
   }
+  image = toRgb8(image);
   quantizer ??= NeuralQuantizer(image);
 
   if (kernel == DitherKernel.none) {
@@ -393,6 +395,7 @@ Image ditherImageBayer(
   DitherKernel kernel = DitherKernel.bayer4x4,
   double strength = 1.0,
 ]) {
+  image = toRgb8(image);
   quantizer ??= NeuralQuantizer(image);
 
   assert(_bayerMatrices.containsKey(kernel),
