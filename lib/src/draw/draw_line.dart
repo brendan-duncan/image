@@ -322,6 +322,8 @@ Image drawLine(Image image,
       color: color,
       blend: blend,
       linearBlend: linearBlend,
+      mask: mask,
+      maskChannel: maskChannel,
     );
   }
 
@@ -401,11 +403,15 @@ Image drawLine(Image image,
       for (var w = wstart; w < wstart + wid; w++) {
         drawPixel(image, w, y, color,
             alpha: ((frac >> 8) & 0xff) / 255,
+            blend: blend,
+            linearBlend: linearBlend,
             mask: mask,
             maskChannel: maskChannel);
 
         drawPixel(image, w + 1, y, color,
             alpha: ((xor(frac) >> 8) & 0xff) / 255,
+            blend: blend,
+            linearBlend: linearBlend,
             mask: mask,
             maskChannel: maskChannel);
       }
