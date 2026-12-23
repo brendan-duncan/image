@@ -95,5 +95,29 @@ void main() {
       );
       testImageEquals(result, src);
     });
+
+    test('every format gets the same curve as uint8', () {
+      // contrast 150 scales the distance from mid-gray by 1.5^2 = 2.25
+      for (final format in Format.values) {
+        final image = Image(width: 3, height: 1, format: format);
+        final max = image.maxChannelValue;
+        for (var x = 0; x < 3; ++x) {
+          final v = max * (x + 1) / 4;
+          final value = image.formatType == FormatType.float ? v : v.round();
+          image.setPixelRgb(x, 0, value, value, value);
+        }
+        final before = [for (final p in image) p.r / max];
+
+        final out = contrast(image, contrast: 150);
+
+        for (var x = 0; x < 3; ++x) {
+          final expected = ((before[x] - 0.5) * 2.25 + 0.5).clamp(0, 1);
+          // 1 bit images only have black and white.
+          expect(out.getPixel(x, 0).r / max,
+              closeTo(expected, format == Format.uint1 ? 0.5 : 1 / max + 0.01),
+              reason: '$format');
+        }
+      }
+    });
   });
 }

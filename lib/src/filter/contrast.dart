@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import '../color/channel.dart';
+import '../color/format.dart';
 import '../image/image.dart';
 import '../util/_without_palette.dart';
 import '../util/math_util.dart';
@@ -29,27 +30,35 @@ Image contrast(Image src,
   if (src.hasPalette) {
     src = withoutPalette(src);
   }
+  // Maps a value on the 0-255 scale.
+  final num Function(num) curve;
+  if (mode == ContrastMode.proportional) {
+    final c = (contrast / 100.0) * (contrast / 100.0);
+    curve = (i) => ((((i / 255.0) - 0.5) * c) + 0.5) * 255.0;
+  } else {
+    /// 0.12 is an arbitrary adjustment to use 100 as mid point
+    final c = (contrast / 100.0) - 0.12;
+    curve = (i) => ((tan(((i / 128) - 1) * c) + 1.0) / 2.0) * 255.0;
+  }
+
   if (contrast != _lastContrast || mode != _lastMode) {
     _lastContrast = contrast;
     _lastMode = mode;
     _contrast = Uint8List(256);
-    if (mode == ContrastMode.proportional) {
-      contrast = contrast / 100.0;
-      contrast = contrast * contrast;
-      for (var i = 0; i < 256; ++i) {
-        _contrast[i] = (((((i / 255.0) - 0.5) * contrast) + 0.5) * 255.0)
-            .clamp(0, 255)
-            .toInt();
-      }
-    } else {
-      /// 0.12 is an arbitrary adjustment to use 100 as mid point
-      contrast = (contrast / 100.0) - 0.12;
-      for (var i = 0; i < 256; ++i) {
-        _contrast[i] = (((tan(((i / 128) - 1) * contrast) + 1.0) / 2.0) * 255.0)
-            .clamp(0, 255)
-            .toInt();
-      }
+    for (var i = 0; i < 256; ++i) {
+      _contrast[i] = curve(i).clamp(0, 255).toInt();
     }
+  }
+
+  // The table only covers 8-bit values, other formats are computed directly.
+  final max = src.maxChannelValue;
+  final isFloat = src.formatType == FormatType.float;
+  num apply(num v) {
+    if (src.format == Format.uint8) {
+      return _contrast[v as int];
+    }
+    final result = (curve(v * 255 / max) * max / 255).clamp(0, max);
+    return isFloat ? result : result.round();
   }
 
   for (final frame in src.frames) {
@@ -57,14 +66,14 @@ Image contrast(Image src,
       final msk = mask?.getPixel(p.x, p.y).getChannelNormalized(maskChannel);
       if (msk == null) {
         p
-          ..r = _contrast[p.r as int]
-          ..g = _contrast[p.g as int]
-          ..b = _contrast[p.b as int];
+          ..r = apply(p.r)
+          ..g = apply(p.g)
+          ..b = apply(p.b);
       } else {
         p
-          ..r = mix(p.r, _contrast[p.r as int], msk)
-          ..g = mix(p.g, _contrast[p.g as int], msk)
-          ..b = mix(p.b, _contrast[p.b as int], msk);
+          ..r = mix(p.r, apply(p.r), msk)
+          ..g = mix(p.g, apply(p.g), msk)
+          ..b = mix(p.b, apply(p.b), msk);
       }
     }
   }
