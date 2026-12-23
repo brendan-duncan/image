@@ -21,6 +21,7 @@
 * Fix `encodeGif` and `NeuralQuantizer` giving wrong colors for small images.
 * Fix `encodeTiff` writing palette indices or wrong colors for 1 and 2 channel palette images.
 * Fix grayscale+alpha palettes: `Pixel.a` was always opaque, and green and blue weren't the gray, which also affected `Image.convert` and encoding.
+* Fix `solarize` changing the alpha of images and letting it affect the colors, and ignoring the threshold for 1 channel images.
 
 # 4.14.0
 
