@@ -3,6 +3,7 @@
 * Decode BMP BI_RLE8 and BI_RLE4 images.
 * Decode GIFs that have no color table, using a grayscale palette.
 * Fix `copyResize` and `resize` of icons: frames of different sizes are scaled by the same amount, or to one size with `proportionalResize: false`.
+* Fix `copyResizeCropSquare` of icons with frames of different sizes.
 * `encodePng` writes the largest size of a decoded icon, instead of an animation of its sizes.
 * PNG reads and writes EXIF data.
 * Decode and encode farbfeld images.

@@ -87,6 +87,53 @@ void main() {
       }
     });
 
+    test('copyResizeCropSquare of frames with different sizes', () {
+      // Each frame has a green square in the center, between red sides.
+      Image frame(int width, int height) {
+        final image = Image(width: width, height: height, numChannels: 4);
+        final size = width < height ? width : height;
+        final x0 = (width - size) ~/ 2;
+        final y0 = (height - size) ~/ 2;
+        for (final p in image) {
+          final inside =
+              p.x >= x0 && p.x < x0 + size && p.y >= y0 && p.y < y0 + size;
+          p.setRgba(inside ? 0 : 255, inside ? 255 : 0, 0, 255);
+        }
+        // Mark the bottom right corner of the square.
+        fillRect(image,
+            x1: x0 + size ~/ 2,
+            y1: y0 + size ~/ 2,
+            x2: x0 + size - 1,
+            y2: y0 + size - 1,
+            color: ColorRgb8(0, 0, 255));
+        return image;
+      }
+
+      const sizes = [(16, 16), (48, 48), (32, 16), (16, 64), (8, 8)];
+      for (final order in [sizes, sizes.reversed]) {
+        for (final interpolation in Interpolation.values) {
+          for (final radius in [0, 4]) {
+            final frames = [for (final (w, h) in order) frame(w, h)];
+            final src = Image.from(frames.first);
+            frames.skip(1).forEach(src.addFrame);
+
+            Image crop(Image image) => copyResizeCropSquare(image,
+                size: 24, interpolation: interpolation, radius: radius);
+            final result = crop(src);
+            expect(result.numFrames, frames.length);
+            for (var i = 0; i < frames.length; ++i) {
+              final reason = '$interpolation radius $radius frame $i';
+              // The same as cropping the frame on its own.
+              testImageEquals(result.frames[i], crop(frames[i]));
+              expect(result.frames[i].width, 24, reason: reason);
+              expect(result.frames[i].getPixel(6, 6).g, 255, reason: reason);
+              expect(result.frames[i].getPixel(18, 18).b, 255, reason: reason);
+            }
+          }
+        }
+      }
+    });
+
     // A non-zero radius on a non-square source must still produce a square
     // output of the requested size.
     test('copyResizeCropSquare with a radius on a non-square image', () {
