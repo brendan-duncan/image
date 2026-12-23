@@ -53,11 +53,13 @@ class TiffEncoder extends Encoder {
       image = image.convert(format: Format.uint8);
     }
 
-    final type = image.numChannels == 1
-        ? TiffPhotometricType.blackIsZero.index
-        : image.hasPalette
-            ? TiffPhotometricType.palette.index
-            : TiffPhotometricType.rgb.index;
+    // 2 channels are grayscale and alpha.
+    final type =
+        image.numChannels == 1 || (image.numChannels == 2 && !image.hasPalette)
+            ? TiffPhotometricType.blackIsZero.index
+            : image.hasPalette
+                ? TiffPhotometricType.palette.index
+                : TiffPhotometricType.rgb.index;
 
     final nc = image.numChannels;
 

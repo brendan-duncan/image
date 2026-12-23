@@ -81,8 +81,9 @@ class BmpEncoder extends Encoder {
       // form, so the alpha is kept by widening to RGBA rather than dropped.
       image = image.convert(format: Format.uint8, numChannels: 4);
     } else if (image.isHdrFormat) {
-      // => uint8,[3,4]
-      image = image.convert(format: Format.uint8);
+      // => uint8,[1,3,4], widening grayscale+alpha to RGBA as for uint8
+      image =
+          image.convert(format: Format.uint8, numChannels: nc == 2 ? 4 : null);
     } else if (image.hasPalette && image.numChannels == 4) {
       image = image.convert(numChannels: 4);
     }

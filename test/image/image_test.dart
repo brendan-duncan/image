@@ -555,8 +555,7 @@ void main() {
         expect(image.getPixelIndex(0, 0), 1);
       });
 
-      test('set maps a pixel of another palette by color, ${format.name}',
-          () {
+      test('set maps a pixel of another palette by color, ${format.name}', () {
         final srcPalette = PaletteUint8(2, 3)
           ..setRgb(0, 0, 0, 0)
           ..setRgb(1, 255, 0, 0);

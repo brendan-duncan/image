@@ -159,8 +159,8 @@ The encoders write every frame as a full image, not as a change from the previou
 larger than the original animation they were decoded from. All frames should be the same size as the first
 frame.
 
-Formats without animation (JPEG, BMP, TGA, TIFF, PVR) write only the first frame. ICO and CUR write each
-frame as a separate icon.
+Formats without animation (JPEG, BMP, TGA, PVR, farbfeld) write only the first frame. TIFF writes each frame
+as a page, and ICO and CUR write each frame as a separate icon.
 
 ### Encoding frame by frame
 

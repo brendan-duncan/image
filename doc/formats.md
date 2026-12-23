@@ -184,12 +184,14 @@ Future<bool> encodeJpgFile(String path, Image image,
     {int quality = 100, JpegChroma chroma = JpegChroma.yuv444});
 ```
 
-Decoding options, also available on `JpegDecoder({int? maxPixels, int scale = 1})`:
+Decoding options, also available on
+`JpegDecoder({int? maxPixels, int scale = 1, bool fancyUpsampling = true})`:
 
 | Option | Default | Description |
 |---|---|---|
 | `scale` | 1 | Decode the image scaled down by 1, 2, 4 or 8. The result is the JPEG's size divided by `scale`, rounded up. Scaled decoding skips most of the work and memory, so it's the fastest way to make a thumbnail. Other values throw an `ArgumentError`. |
 | `maxPixels` | `Decoder.defaultMaxPixels` | The largest width × height (of the full-size image) that will be decoded; see [Size limits](#size-limits). |
+| `fancyUpsampling` | true | `JpegDecoder` only. Smooths the color of JPEGs that store it at a lower resolution, as libjpeg does. `false` repeats each color sample, which is blockier. |
 
 ```dart
 // A thumbnail at 1/8 of the size: much faster and smaller than a full decode.
@@ -413,8 +415,8 @@ The decoder reads a wide range of TIFF files, including bilevel, palette, 16 and
 and 64-bit float images, which decode to the matching [format](image_data.md#formats). Multi-page TIFFs
 decode to one frame per page, with `frameType` set to `FrameType.page`. The TIFF tags are in `image.exif`.
 
-The encoder writes a single uncompressed page (the first frame). 16-bit, float and signed-integer images
-are converted to 8 bits first; 1, 2, 4 and 8-bit and palette images are written at their own bit depth.
+The encoder writes each frame as an uncompressed page, or only the first with `singleFrame: true`.
+16-bit, float and signed-integer images are converted to 8 bits first; 1, 2, 4 and 8-bit and palette images are written at their own bit depth.
 The image's `exif.imageIfd` tags are copied into the file.
 
 ### BMP: decoding, encoding
