@@ -557,7 +557,11 @@ class TiffImage {
 
       final rgb = [0, 0, 0];
 
+      final dataStart = byteData.offset;
+      final rowBytes = tileWidth * samplesPerPixel * sampleBytes;
       for (var y = 0, py = outY; y < tileHeight; ++y, ++py) {
+        // The previous row can end with pixels outside of the image.
+        byteData.offset = dataStart + y * rowBytes;
         for (var x = 0, px = outX; x < tileWidth; ++x, ++px) {
           if (byteData.isEOS || px >= width || py >= height) {
             break;
