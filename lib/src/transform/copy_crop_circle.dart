@@ -30,7 +30,7 @@ Image copyCropCircle(Image src,
 
   src = withoutLaterPalettes(src);
   if (src.hasPalette) {
-    src = src.convert(numChannels: 4);
+    src = src.convert(format: src.palette!.format, numChannels: 4);
   }
 
   Image? firstFrame;

@@ -35,7 +35,7 @@ Image copyCropSquircle(Image src,
 
   src = withoutLaterPalettes(src);
   if (src.hasPalette) {
-    src = src.convert(numChannels: 4);
+    src = src.convert(format: src.palette!.format, numChannels: 4);
   }
 
   // The shape is the same along both axes, so the terms of its equation are

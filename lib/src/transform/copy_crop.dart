@@ -27,7 +27,10 @@ Image copyCrop(Image src,
     // GIF frames can have 3 and 4-channel palettes, and converting all frames
     // to channels of first frame removed alpha of later frames
     if (radius > 0 && frame.hasPalette) {
-      frame = frame.convert(numChannels: frame.numChannels, noAnimation: true);
+      frame = frame.convert(
+          format: frame.palette!.format,
+          numChannels: frame.numChannels,
+          noAnimation: true);
     }
 
     final dst = Image.fromResized(frame,

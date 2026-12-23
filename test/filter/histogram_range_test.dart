@@ -46,7 +46,10 @@ void main() {
     for (final format in [Format.int8, Format.int16, Format.int32]) {
       for (final MapEntry(key: name, value: function) in functions.entries) {
         for (final mode in HistogramEqualizeMode.values) {
-          final image = gradient(format)..setPixelRgb(0, 0, -5, -5, -5);
+          final image = gradient(format)
+            ..setPixelRgb(0, 0, -5, -5, -5)
+            // The lightness of this one is 0.
+            ..setPixelRgb(1, 0, -5, 5, 0);
 
           expect(() => function(image, mode), returnsNormally,
               reason: '$name, $format, $mode');
