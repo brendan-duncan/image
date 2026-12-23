@@ -2,6 +2,7 @@
 
 * `linear` and `cubic` resizing blend all the pixels when shrinking, instead of skipping most of them.
 * Add `Interpolation.lanczos`.
+* Fix `billboard`, `dotScreen`, `stretchDistortion`, `vignette` and `copyRectify` failing on images one pixel wide or tall.
 * Add `copyCropSquircle`.
 * Add `temperature` and `tint` to `adjustColor`.
 * Add `barrelDistortion`, for barrel, pincushion and mustache distortion.

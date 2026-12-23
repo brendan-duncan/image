@@ -66,9 +66,10 @@ Image copyRectify(Image src,
     }
     firstFrame ??= dst;
     for (var y = 0; y < dst.height; ++y) {
-      final v = y / (dst.height - 1);
+      // A single row or column is taken from the middle.
+      final v = dst.height > 1 ? y / (dst.height - 1) : 0.5;
       for (var x = 0; x < dst.width; ++x) {
-        final u = x / (dst.width - 1);
+        final u = dst.width > 1 ? x / (dst.width - 1) : 0.5;
         // bilinear interpolation
         final srcPixelCoord = topLeft * (1 - u) * (1 - v) +
             topRight * u * (1 - v) +
