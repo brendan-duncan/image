@@ -4,6 +4,7 @@
 * Add `Interpolation.lanczos`.
 * Add `copyCropSquircle`.
 * Add `temperature` and `tint` to `adjustColor`.
+* Fix `histogramEqualization` and `histogramStretch` running out of memory on 32-bit images and crashing on negative values.
 * Add `barrelDistortion`, for barrel, pincushion and mustache distortion.
 * Decode TIFF images with 2 and 4 bits per channel, and 1, 2 and 4 bit palettes.
 * Fix decoding tiled TIFF images whose width isn't a multiple of the tile width.
