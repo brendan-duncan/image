@@ -49,13 +49,17 @@ Image histogramEqualization(Image src,
   outputRangeMin = min(max(0, outputRangeMin ?? 0), src.maxChannelValue);
   outputRangeMax =
       min(max(0, outputRangeMax ?? src.maxChannelValue), src.maxChannelValue);
-  final num numOutputBin = outputRangeMax - outputRangeMin + 1;
+
+  // At most 65536 bins, so 32-bit images don't need billions of them.
+  final maxBin = min(src.maxChannelValue.ceil(), 0xffff);
+  final scale = maxBin / src.maxChannelValue;
+  final minOutputBin = outputRangeMin * scale;
+  final maxOutputBin = outputRangeMax * scale;
 
   for (final frame in src.frames) {
     // Take histogram
-    final List<num> H = List<num>.generate(
-        src.maxChannelValue.ceil() + 1, (_) => 0,
-        growable: false);
+    final List<num> H =
+        List<num>.generate(maxBin + 1, (_) => 0, growable: false);
 
     num validPixelCounts = 0;
     for (final p in frame) {
@@ -65,31 +69,31 @@ Image histogramEqualization(Image src,
       final l = mode == HistogramEqualizeMode.grayscale
           ? p.luminance
           : _pixelToHsl(p)[2] * src.maxChannelValue;
-      H[l.round()]++;
+      H[(l * scale).round().clamp(0, maxBin)]++;
       validPixelCounts++;
     }
     if (validPixelCounts == 0) continue;
 
-    final double numPixelPerBin = validPixelCounts / numOutputBin;
-    final List<num> Hmap = List<num>.generate(
-        src.maxChannelValue.ceil() + 1, (x) => x,
-        growable: false);
+    final double numPixelPerBin =
+        validPixelCounts / (maxOutputBin - minOutputBin + 1);
+    final List<num> Hmap =
+        List<num>.generate(maxBin + 1, (x) => x, growable: false);
     num pCounter = 0;
     // works out a new mapping from scanning the darkest up to mid luminance
     for (var l = 0; l < H.length / 2; ++l) {
-      Hmap[l] = (pCounter / numPixelPerBin).round() + outputRangeMin;
+      Hmap[l] = (pCounter / numPixelPerBin).round() + minOutputBin;
       pCounter += H[l];
     }
 
     pCounter = 0;
     // works out a new mapping from scanning the brightest down to mid luminance
     for (var l = H.length - 1; l >= H.length / 2; --l) {
-      Hmap[l] = outputRangeMax - (pCounter ~/ numPixelPerBin).round();
+      Hmap[l] = maxOutputBin - (pCounter ~/ numPixelPerBin).round();
       pCounter += H[l];
     }
 
     // produce output
-    _applyHistogramTransform(frame, Hmap, mode, src.maxChannelValue,
+    _applyHistogramTransform(frame, Hmap, mode, src.maxChannelValue, scale,
         mask: mask, maskChannel: maskChannel);
   }
 
@@ -146,11 +150,16 @@ Image histogramStretch(Image src,
   outputRangeMax =
       min(max(0, outputRangeMax ?? src.maxChannelValue), src.maxChannelValue);
 
+  // At most 65536 bins, so 32-bit images don't need billions of them.
+  final maxBin = min(src.maxChannelValue.ceil(), 0xffff);
+  final scale = maxBin / src.maxChannelValue;
+  final minOutputBin = outputRangeMin * scale;
+  final maxOutputBin = outputRangeMax * scale;
+
   for (final frame in src.frames) {
     // Take histogram
-    final List<num> H = List<num>.generate(
-        src.maxChannelValue.ceil() + 1, (_) => 0,
-        growable: false);
+    final List<num> H =
+        List<num>.generate(maxBin + 1, (_) => 0, growable: false);
     num validPixelCounts = 0;
     for (final p in frame) {
       if ((src.hasAlpha) && (p.a == 0)) {
@@ -159,7 +168,7 @@ Image histogramStretch(Image src,
       final l = mode == HistogramEqualizeMode.grayscale
           ? p.luminance
           : (_pixelToHsl(p)[2] * src.maxChannelValue);
-      H[l.round()]++;
+      H[(l * scale).round().clamp(0, maxBin)]++;
       validPixelCounts++;
     }
     if (validPixelCounts == 0) continue;
@@ -178,26 +187,24 @@ Image histogramStretch(Image src,
       }
     }
     // Make sure highPercentileBin - lowPercentileBin >= 1
-    highPercentileBin = min(src.maxChannelValue.ceil(),
-        max(lowPercentileBin + 1, highPercentileBin));
+    highPercentileBin =
+        min(maxBin, max(lowPercentileBin + 1, highPercentileBin));
     lowPercentileBin = max(0, min(lowPercentileBin, highPercentileBin - 1));
 
-    final List<num> Hmap = List<num>.generate(
-        src.maxChannelValue.ceil() + 1, (x) => x,
-        growable: false);
+    final List<num> Hmap =
+        List<num>.generate(maxBin + 1, (x) => x, growable: false);
     // works out a new mapping by re-scaling dynamic range
     final inputDynamicRange = highPercentileBin - lowPercentileBin;
-    final outputDynamicRange = outputRangeMax - outputRangeMin;
+    final outputDynamicRange = maxOutputBin - minOutputBin;
     for (var l = 0; l < H.length; ++l) {
       final newIntensityLv =
           (l - lowPercentileBin) * outputDynamicRange / inputDynamicRange +
-              outputRangeMin;
-      Hmap[l] =
-          max(outputRangeMin, min(newIntensityLv.round(), outputRangeMax));
+              minOutputBin;
+      Hmap[l] = max(minOutputBin, min(newIntensityLv.round(), maxOutputBin));
     }
 
     // produce output
-    _applyHistogramTransform(frame, Hmap, mode, src.maxChannelValue,
+    _applyHistogramTransform(frame, Hmap, mode, src.maxChannelValue, scale,
         mask: mask, maskChannel: maskChannel);
   }
 
@@ -205,19 +212,20 @@ Image histogramStretch(Image src,
 }
 
 void _applyHistogramTransform(Image frame, List<num> Hmap,
-    HistogramEqualizeMode mode, num maxChannelValue,
+    HistogramEqualizeMode mode, num maxChannelValue, num scale,
     {Image? mask, Channel maskChannel = Channel.luminance}) {
   for (final p in frame) {
     if ((frame.hasAlpha) && (p.a == 0)) {
       continue;
     }
     if (mode == HistogramEqualizeMode.grayscale) {
-      final oriLuminance = p.luminance.clamp(0, maxChannelValue);
+      final oriLuminance = p.luminance.clamp(0, maxChannelValue) * scale;
       final baseIndex = min(oriLuminance.floor(), Hmap.length - 1);
       final frac = oriLuminance - baseIndex;
 
-      final newl = (Hmap[baseIndex] * (1 - frac) +
-              Hmap[min(baseIndex + 1, Hmap.length - 1)] * frac)
+      final newl = ((Hmap[baseIndex] * (1 - frac) +
+                  Hmap[min(baseIndex + 1, Hmap.length - 1)] * frac) /
+              scale)
           .round();
 
       final msk = mask?.getPixel(p.x, p.y).getChannelNormalized(maskChannel);
@@ -235,11 +243,12 @@ void _applyHistogramTransform(Image frame, List<num> Hmap,
     } else {
       // color mode
       final hsl = _pixelToHsl(p);
-      final oriLuminance = hsl[2].clamp(0, 1) * maxChannelValue;
+      final oriLuminance = hsl[2].clamp(0, 1) * (Hmap.length - 1);
       final baseIndex = min(oriLuminance.floor(), Hmap.length - 1);
       final frac = oriLuminance - baseIndex;
-      final newl = (Hmap[baseIndex] * (1 - frac) +
-              Hmap[min(baseIndex + 1, Hmap.length - 1)] * frac)
+      final newl = ((Hmap[baseIndex] * (1 - frac) +
+                  Hmap[min(baseIndex + 1, Hmap.length - 1)] * frac) /
+              scale)
           .round();
 
       final List<int> newRGB = [0, 0, 0];
