@@ -1,11 +1,13 @@
+import 'dart:math' show min;
+
 import '../image/image.dart';
 import '../util/_without_palette.dart';
-import '../util/min_max.dart';
 
 enum SolarizeMode { highlights, shadows }
 
 /// Inverts selected RGB colors, then stretches the result. [mode] selects
 /// green values above [threshold] for highlights or below it for shadows.
+/// Alpha is unchanged.
 /// Choose a threshold from 1 to 254 on the 8-bit scale.
 ///
 /// Updates all frames in place and returns the result. Palette inputs may
@@ -51,8 +53,10 @@ Image solarize(Image src,
     } else {
       if (max != 0.0) {
         for (final p in frame) {
+          // The g of a 1 channel image is always 0; its gray is r.
+          final level = src.numChannels == 1 ? p.r : p.g;
           if (mode == SolarizeMode.highlights) {
-            if (p.g > thresholdRange) {
+            if (level > thresholdRange) {
               p
                 ..r = max - p.r
                 ..g = max - p.g
@@ -64,7 +68,7 @@ Image solarize(Image src,
                 ..b = p.b;
             }
           } else {
-            if (p.g < thresholdRange) {
+            if (level < thresholdRange) {
               p
                 ..r = max - p.r
                 ..g = max - p.g
@@ -85,9 +89,22 @@ Image solarize(Image src,
   const num a = 0;
   final num b = max;
 
-  final mM = minMax(src);
-  final mn = mM[0];
-  final mx = mM[1];
+  // The range of the colors, without alpha: channel 1 of a 2 channel image and
+  // channel 3 of a 4 channel image.
+  final numColorChannels = src.numChannels == 2 ? 1 : min(src.numChannels, 3);
+  num mn = double.infinity;
+  num mx = double.negativeInfinity;
+  for (final p in src) {
+    for (var c = 0; c < numColorChannels; ++c) {
+      final v = p[c];
+      if (v < mn) {
+        mn = v;
+      }
+      if (v > mx) {
+        mx = v;
+      }
+    }
+  }
 
   if (mn == mx) {
     return src;
@@ -102,8 +119,7 @@ Image solarize(Image src,
         p
           ..r = (p.r - fm) / (fM - fm) * (b - a) + a
           ..g = (p.g - fm) / (fM - fm) * (b - a) + a
-          ..b = (p.b - fm) / (fM - fm) * (b - a) + a
-          ..a = (p.a - fm) / (fM - fm) * (b - a) + a;
+          ..b = (p.b - fm) / (fM - fm) * (b - a) + a;
       }
     }
   }

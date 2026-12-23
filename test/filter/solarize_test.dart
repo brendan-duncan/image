@@ -59,6 +59,45 @@ void main() {
       _expectSolarized(orig, i0, (g) => g < 100);
     });
 
+    test('solarize gives the same colors for any channels, and keeps alpha',
+        () {
+      for (final mode in SolarizeMode.values) {
+        final rgb = Image(width: 4, height: 4);
+        final gray = Image(width: 4, height: 4, numChannels: 1);
+        final rgba = Image(width: 4, height: 4, numChannels: 4);
+        final grayAlpha = Image(width: 4, height: 4, numChannels: 2);
+        final palette =
+            Image(width: 4, height: 4, numChannels: 2, withPalette: true);
+        for (var i = 0; i < 16; ++i) {
+          final x = i % 4;
+          final y = i ~/ 4;
+          final v = 40 + i * 11;
+          final a = i * 17;
+          rgb.setPixelRgb(x, y, v, v, v);
+          gray.setPixelRgb(x, y, v, v, v);
+          rgba.setPixelRgba(x, y, v, v, v, a);
+          grayAlpha.setPixelRgba(x, y, v, v, v, a);
+          palette.palette!.setRgba(i, v, v, v, a);
+          palette.setPixelIndex(x, y, i);
+        }
+
+        final expected = solarize(rgb, threshold: 128, mode: mode);
+        expect([
+          for (final p in solarize(gray, threshold: 128, mode: mode)) p.r
+        ], [
+          for (final p in expected) p.r
+        ], reason: '$mode 1 channel');
+        for (final image in [rgba, grayAlpha, palette]) {
+          final out = solarize(image, threshold: 128, mode: mode);
+          for (final p in out) {
+            final e = expected.getPixel(p.x, p.y);
+            expect([p.r, p.g, p.b, p.a], [e.r, e.g, e.b, (p.y * 4 + p.x) * 17],
+                reason: '$mode ${image.numChannels} channels ${p.x},${p.y}');
+          }
+        }
+      }
+    });
+
     test('solarize preserves image dimensions and numChannels', () {
       final src = horizontalGradient(32, 8);
       final out = solarize(src.clone(), threshold: 100);
