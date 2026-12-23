@@ -9,6 +9,13 @@ import '../_test_util.dart';
 void main() {
   group('Format', () {
     group('png', () {
+      test('decoding an animation keeps the loop count', () {
+        final image = Image(width: 4, height: 4)
+          ..addFrame(Image(width: 4, height: 4))
+          ..loopCount = 2;
+        expect(decodePng(encodePng(image))!.loopCount, 2);
+      });
+
       const buck24Hash = 817446904;
       Image? buck24Image;
 
