@@ -941,7 +941,7 @@ The library also exports helpers for color math, useful when writing your own fi
 
 | Function | Description |
 | --- | --- |
-| `getLuminance(Color c)`, `getLuminanceRgb(r, g, b)` | Luminance (`0.299 r + 0.587 g + 0.114 b`), in the same units as the input. |
+| `getLuminance(Color c)`, `getLuminanceRgb(r, g, b)` | Luminance (`0.299 r + 0.587 g + 0.114 b`), in the same units as the input. For a color with 1 or 2 channels, `getLuminance` returns its gray value. |
 | `getLuminanceNormalized(Color c)` | Luminance in the range 0 to 1. |
 | `rgbToHsl(r, g, b)` | RGB (0 to 255) to `[h, s, l]`, each 0 to 1. |
 | `hslToRgb(h, s, l, rgb)` | HSL (each 0 to 1) to RGB (0 to 255), written into the `List<int> rgb`. |

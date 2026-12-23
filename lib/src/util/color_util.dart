@@ -139,12 +139,17 @@ Color convertColor(Color c,
   }
 }
 
-/// Returns the luminance (grayscale) value of the color.
-num getLuminance(Color c) => 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+/// Returns the luminance (grayscale) value of the color. A color with 1 or 2
+/// channels is already grayscale, so this is its first channel.
+num getLuminance(Color c) =>
+    c.length < 3 ? c.r : 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
 
 /// Returns the normalized \[0, 1\] luminance (grayscale) value of the color.
-num getLuminanceNormalized(Color c) =>
-    0.299 * c.rNormalized + 0.587 * c.gNormalized + 0.114 * c.bNormalized;
+/// A color with 1 or 2 channels is already grayscale, so this is its first
+/// channel.
+num getLuminanceNormalized(Color c) => c.length < 3
+    ? c.rNormalized
+    : 0.299 * c.rNormalized + 0.587 * c.gNormalized + 0.114 * c.bNormalized;
 
 /// Returns the luminance (grayscale) value of the color.
 num getLuminanceRgb(num r, num g, num b) => 0.299 * r + 0.587 * g + 0.114 * b;

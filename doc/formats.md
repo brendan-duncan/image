@@ -559,8 +559,8 @@ Image? decodePnm(Uint8List bytes);
 Future<Image?> decodePnmFile(String path);
 ```
 
-Reads PBM (bitmap, ASCII `P1`), PGM (gray, ASCII `P2` and binary `P5`) and PPM (RGB, ASCII `P3` and binary
-`P6`) files. Binary PBM (`P4`) isn't supported.
+Reads PBM (bitmap, ASCII `P1` and binary `P4`), PGM (gray, ASCII `P2` and binary `P5`) and PPM (RGB, ASCII `P3`
+and binary `P6`) files.
 
 ## Decoder and Encoder Classes
 

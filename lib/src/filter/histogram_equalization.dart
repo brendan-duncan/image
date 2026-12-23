@@ -41,8 +41,7 @@ Image histogramEqualization(Image src,
     src =
         src.convert(format: Format.uint8, numChannels: max(src.numChannels, 3));
   }
-  // The luminance accessor of a pixel object with channel < 3 is
-  // ill-formed, this is a work around.
+  // The result is always an RGB(A) image.
   if (src.numChannels < 3) {
     src = src.convert(numChannels: 3);
   }
@@ -138,8 +137,7 @@ Image histogramStretch(Image src,
     src =
         src.convert(format: Format.uint8, numChannels: max(src.numChannels, 3));
   }
-  // The luminance accessor of a pixel object with channel < 3 is
-  // ill-formed, this is a work around.
+  // The result is always an RGB(A) image.
   if (src.numChannels < 3) {
     src = src.convert(numChannels: 3);
   }
