@@ -350,7 +350,7 @@ final i = image.getPixelInterpolate(10.5, 20.25, interpolation: Interpolation.cu
 ```
 
 `getPixelInterpolate` accepts an [Interpolation](https://pub.dev/documentation/image/latest/image/Interpolation.html):
-`nearest`, `linear` (the default), `cubic`, or `average` (treated as `linear` here). `getPixelLinear` and
+`nearest`, `linear` (the default), `cubic`, `average` (treated as `linear` here), or `lanczos` (treated as `cubic`). `getPixelLinear` and
 `getPixelCubic` call the two directly.
 
 `image.isBoundsSafe(x, y)` tells you whether a coordinate is inside the image.

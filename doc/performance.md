@@ -139,25 +139,27 @@ Only do this when you don't need the extra precision, and note that converting c
 
 - `copyResize` returns a new image and keeps the original. If the image has an EXIF orientation (typical for
   phone photos), it applies the rotation while resizing, instead of first making a rotated full-size copy, when
-  its byte fast path supports the frames (`uint8` without a palette for `linear`, `cubic` and `average`; any
-  format with whole-byte pixels for `nearest`). Otherwise it bakes the orientation into a copy first. Only
+  its byte fast path supports the frames (any format with whole-byte pixels for `nearest`, `uint8` without a
+  palette for the others). Otherwise it bakes the orientation into a copy first. Only
   call `bakeOrientation` yourself if you need the full-size image upright.
-- `resize` shrinks **in place**, for any format, reusing the source image's memory instead of allocating a
+- `resize` shrinks **in place**, reusing the source image's memory instead of allocating a
   second image. Use it when you no longer need the original:
 
   ```dart
   image = resize(image, width: 1024); // Always use the returned image.
   ```
 
-  Enlarging, letterboxing (`maintainAspect` with padding) and `cubic` (except when shrinking `uint8` images) usually
-  fall back to `copyResize` and return a new image, as does `linearBlend: true`. `resize` also bakes an EXIF
+  Enlarging, letterboxing (`maintainAspect` with padding), and `linear`, `cubic` or `lanczos` on formats other than
+  `uint8`, `uint16` and `float32` usually fall back to `copyResize` and return a new image, as does `linearBlend: true`. `resize` also bakes an EXIF
   orientation into a full-size copy before resizing, so prefer `copyResize` for oriented photos.
 
   The buffer keeps its original capacity, so `image.lengthInBytes` and `image.toUint8List()` can be larger than
   the resized pixels; see [Raw bytes](image_data.md#raw-bytes). If you only need a small copy and want to
   release the large buffer, use `copyResize` and drop the original instead.
-- `Interpolation.nearest` (the default) is the fastest. `average` gives the best quality when shrinking a lot;
-  `linear` and `cubic` are good for small changes in size.
+- `Interpolation.nearest` (the default) is the fastest. When shrinking, `average` is the next fastest and
+  is good for thumbnails. `linear`, `cubic` and `lanczos` are smoother and slower, in that order: they blend every
+  source pixel. Shrinking a 4000x3000 RGB image to 1000 pixels wide takes about 45 ms with `average`, 95 ms with
+  `linear`, 155 ms with `cubic` and 170 ms with `lanczos`.
 - When the source is a JPEG, combine resizing with [decoding at a reduced size](#decode-jpegs-at-a-reduced-size).
 - `linearBlend: true` (on resizing and on filters such as `gaussianBlur`) makes a `float32` linear copy of the
   image (4 bytes per channel) and converts both ways, which costs memory and time. On a 2000x1500 RGB image,

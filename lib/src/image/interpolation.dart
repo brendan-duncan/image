@@ -6,9 +6,13 @@ enum Interpolation {
   /// Linearly blend between the neighboring pixels.
   linear,
 
-  /// Cubic blend between the neighboring pixels. Slowest, highest Quality.
+  /// Cubic blend between the neighboring pixels. Sharper than [linear].
   cubic,
 
   /// Average the colors of the neighboring pixels.
-  average
+  average,
+
+  /// Blend a wide area of neighboring pixels with a Lanczos filter when
+  /// resizing. Slowest, sharpest result. Other operations use [cubic].
+  lanczos
 }

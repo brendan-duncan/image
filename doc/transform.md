@@ -44,8 +44,7 @@ animated GIF gives you an animated result.
 When an image's pixels are whole bytes (all formats except the 1, 2 and 4 bit ones),
 cropping, flipping, rotating by 90, 180 or 270 degrees, nearest-neighbor resizing, and
 compositing with `BlendMode.direct` copy pixel bytes directly instead of reading and writing
-each pixel as a color. Resizing 8-bit images with `linear`, `cubic` or `average` interpolation
-also works on the bytes. These operations are the fastest way to transform an image.
+each pixel as a color. Resizing 8-bit images with the other interpolations also works on the bytes. These operations are the fastest way to transform an image.
 
 To run transforms in a background isolate, use the [Command API](commands.md), which has
 methods for most of these functions.
@@ -120,7 +119,7 @@ shrinking. It returns a new image (as `copyResize` would) in these cases:
 * The image is enlarged in either dimension. The exception is `Interpolation.nearest` on an
   8-bit image with 1, 3 or 4 channels, when the total pixel count doesn't grow (for example
   200x100 to 100x200).
-* `Interpolation.cubic`, unless it's downscaling an 8-bit image without letterboxing.
+* `linear`, `cubic` or `lanczos` interpolation, unless the format is `uint8`, `uint16` or `float32`.
 * `maintainAspect` letterboxing that leaves padding around the image. The exception is
   `Interpolation.nearest` on an 8-bit image with no `backgroundColor`.
 * The image has an EXIF orientation. It's applied first, which creates a copy.
@@ -166,19 +165,23 @@ pixels are computed from the source pixels.
 | Value | How it works | Use it for |
 |---|---|---|
 | `Interpolation.nearest` (default) | Copies the closest source pixel. | Speed, pixel art, palette images, and exact copies. Fastest; blocky when enlarging and aliased when shrinking. |
-| `Interpolation.linear` | Blends the 2x2 nearest pixels (bilinear). | Smooth enlarging and moderate shrinking. |
-| `Interpolation.cubic` | Blends the 4x4 nearest pixels (bicubic). | The sharpest enlargements. The slowest option. |
-| `Interpolation.average` | In `copyResize` and `resize`, averages every source pixel covered by an output pixel (a box filter). Elsewhere it's the same as `linear`. | Shrinking by large factors, such as thumbnails. `linear` and `cubic` only sample a few pixels, so large reductions alias. |
+| `Interpolation.linear` | Blends the 2x2 nearest pixels (bilinear), or all the pixels covered when shrinking. | Smooth enlarging, and shrinking by any amount. |
+| `Interpolation.cubic` | Blends the 4x4 nearest pixels (bicubic), or all the pixels covered when shrinking. | Sharper results than `linear`, both enlarging and shrinking. |
+| `Interpolation.average` | In `copyResize` and `resize`, averages every source pixel covered by an output pixel (a box filter). Elsewhere it's the same as `linear`. | Fast shrinking, such as thumbnails. Best when the size divides evenly. |
+| `Interpolation.lanczos` | In the resize functions, blends the 6x6 nearest pixels with a Lanczos filter, or all the pixels covered when shrinking. Elsewhere it's the same as `cubic`. | The sharpest results. The slowest option, and it can leave faint halos around hard edges. |
+
+When shrinking, `copyResize`, `resize` and `copyResizeCropSquare` widen the `linear`, `cubic` and
+`lanczos` filters to match, as Pillow does, so fine details such as thin lines aren't skipped.
 
 Images with a palette can't be blended, so they always use `nearest`, except in `copyRectify`,
 which converts them to non-palette images first. Elsewhere, convert them first
 (`image.convert(numChannels: 4)`) if you want smooth results.
 
-Where the pixels being blended have different alpha, `linear`, `cubic` and `average` weight
+Where the pixels being blended have different alpha, every interpolation but `nearest` weights
 each pixel's color by its alpha, so the color of fully transparent pixels doesn't bleed into the
-visible ones. Where they all have the same alpha, the result is a plain blend. `cubic` clamps
-its result to the range of integer formats, and for float formats keeps weighted colors within
-the range of the visible pixels.
+visible ones. Where they all have the same alpha, the result is a plain blend. `cubic` and
+`lanczos` clamp their results to the range of integer formats, and keep weighted colors within the
+range of the visible pixels.
 
 The resize, rotate and rectify functions also take `linearBlend` (default `false`). When it's
 `true`, colors are taken as sRGB and averaged as linear light, so shrunk images keep their bright

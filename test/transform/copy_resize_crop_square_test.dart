@@ -126,8 +126,10 @@ void main() {
               // The same as cropping the frame on its own.
               testImageEquals(result.frames[i], crop(frames[i]));
               expect(result.frames[i].width, 24, reason: reason);
-              expect(result.frames[i].getPixel(6, 6).g, 255, reason: reason);
-              expect(result.frames[i].getPixel(18, 18).b, 255, reason: reason);
+              expect(result.frames[i].getPixel(6, 6).g, closeTo(255, 8),
+                  reason: reason);
+              expect(result.frames[i].getPixel(18, 18).b, closeTo(255, 8),
+                  reason: reason);
             }
           }
         }

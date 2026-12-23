@@ -666,6 +666,7 @@ class Image extends Iterable<Pixel> {
       case Interpolation.average:
         return getPixelLinear(fx, fy);
       case Interpolation.cubic:
+      case Interpolation.lanczos:
         return getPixelCubic(fx, fy);
     }
   }

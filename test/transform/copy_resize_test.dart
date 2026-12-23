@@ -358,11 +358,14 @@ void main() {
       //  BBBBBBB
       for (int y = 64; y < 64 + 128; y += 6) {
         for (int x = 0; x < 128; x += 6) {
-          expect(
-            i0.getPixel(x, y),
-            equals(img.getPixel((x * 2).toInt(), ((y - 64) * 2).toInt())),
-            reason: 'Pixel color at ($x,$y) in resized image is not correct',
-          );
+          // The image is a gradient, so blending keeps the colors close.
+          final p = i0.getPixel(x, y);
+          final q = img.getPixel(x * 2, (y - 64) * 2);
+          for (var c = 0; c < p.length; ++c) {
+            expect(p[c], closeTo(q[c], 6),
+                reason:
+                    'Pixel color at ($x,$y) in resized image is not correct');
+          }
         }
       }
 
@@ -455,11 +458,14 @@ void main() {
       //  BBBBBBB
       for (int y = 64; y < 64 + 128; y += 6) {
         for (int x = 0; x < 128; x += 6) {
-          expect(
-            i0.getPixel(x, y),
-            equals(img.getPixel((x * 2).toInt(), ((y - 64) * 2).toInt())),
-            reason: 'Pixel color at ($x,$y) in resized image is not correct',
-          );
+          // The image is a gradient, so blending keeps the colors close.
+          final p = i0.getPixel(x, y);
+          final q = img.getPixel(x * 2, (y - 64) * 2);
+          for (var c = 0; c < p.length; ++c) {
+            expect(p[c], closeTo(q[c], 6),
+                reason:
+                    'Pixel color at ($x,$y) in resized image is not correct');
+          }
         }
       }
 
