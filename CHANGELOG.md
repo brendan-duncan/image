@@ -18,6 +18,7 @@
 * Fix GIF encoding and `quantize` turning grayscale images red and giving grayscale-alpha images wrong gray levels.
 * Fix GIF encoding of images that aren't 8 bit.
 * Fix 24 bit BMP encoding for readers that don't support bitfields.
+* Fix TIFF encoding of grayscale-alpha images, and BMP encoding of them above 8 bit.
 * Fix TIFF encoding keeping stale tile and layout tags from the source EXIF, which macOS rejected.
 * `encodeTiff` writes every frame as a page; it dropped all but the first.
 * `linear`, `cubic` and `average` resizing, rotating and rectifying weight color by alpha, so transparent pixels no longer leave a colored fringe.
