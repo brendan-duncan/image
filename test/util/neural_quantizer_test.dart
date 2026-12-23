@@ -84,6 +84,23 @@ void main() {
           maxColors: 256, minColors: 96, maxMean: 16, maxError: 64);
     });
 
+    test('neuralQuantizer: low bit depth images only learn their own colors',
+        () {
+      // Rows are padded to whole bytes; the padding reads as palette index 0.
+      for (final format in [Format.uint1, Format.uint2, Format.uint4]) {
+        final img =
+            Image(width: 3, height: 3, format: format, withPalette: true);
+        img.palette!
+          ..setRgb(0, 0, 255, 0)
+          ..setRgb(1, 200, 30, 40);
+        for (final p in img) {
+          p.index = 1;
+        }
+        final c = NeuralQuantizer(img).getQuantizedColor(ColorRgb8(0, 255, 0));
+        expect(c.g, lessThan(200), reason: '$format');
+      }
+    });
+
     test('neuralQuantizer: numColors reflects the requested size', () {
       // numColors (the network size) must equal max(numberOfColors, 4).
       // The internal palette storage is always 256 slots wide regardless.

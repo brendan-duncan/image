@@ -1,3 +1,9 @@
+# 4.15.1
+
+* Fix `encodeGif` and `NeuralQuantizer` giving wrong colors for small images.
+* Fix `encodeTiff` writing palette indices or wrong colors for 1 and 2 channel palette images.
+* Fix `Image.convert` losing the alpha of grayscale+alpha palette images.
+
 # 4.15.0
 
 * `linear` and `cubic` resizing blend all the pixels when shrinking, instead of skipping most of them.

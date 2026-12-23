@@ -111,7 +111,11 @@ Color convertColor(Color c,
   numChannels = to?.length ?? numChannels ?? c.length;
   alpha ??= 0;
 
-  if (format == fromFormat && numChannels == c.length) {
+  // A gray and alpha palette color can't be copied with set, since its a is
+  // always opaque.
+  final isGrayAlphaPalette = c.palette != null && c.length == 2;
+
+  if (format == fromFormat && numChannels == c.length && !isGrayAlphaPalette) {
     if (to == null) {
       return c.clone();
     }
