@@ -41,7 +41,7 @@ bool resizeBytes(
   if (!canResizeBytes(frame, interpolation)) {
     return false;
   }
-  final src = _OrientedSource(frame, orientation);
+  final src = OrientedSource(frame, orientation);
   final out = dst.toUint8List();
   final dstStride = dst.data!.rowStride;
 
@@ -70,13 +70,15 @@ bool resizeBytes(
       _resizeCubic(src, out, dstStride, x1, y1, w, h, dx, dy);
       return true;
     case Interpolation.nearest:
+    case Interpolation.lanczos:
       return false;
   }
 }
 
-// The bytes of a frame seen with an EXIF orientation applied: the pixel at
-// (x, y) of the oriented image starts at byte base + x * colStep + y * rowStep.
-class _OrientedSource {
+/// The bytes of a frame seen with an EXIF orientation applied: the pixel at
+/// (x, y) of the oriented image starts at byte
+/// base + x * colStep + y * rowStep.
+class OrientedSource {
   final Uint8List bytes;
   final int k;
   final int width;
@@ -85,7 +87,7 @@ class _OrientedSource {
   late final int colStep;
   late final int rowStep;
 
-  _OrientedSource(Image frame, int orientation)
+  OrientedSource(Image frame, int orientation)
       : bytes = frame.toUint8List(),
         k = bytesPerPixel(frame),
         width = orientedWidth(frame, orientation),
@@ -140,7 +142,7 @@ class _OrientedSource {
   int row(int y) => base + y * rowStep;
 }
 
-void _resizeNearest(_OrientedSource src, Uint8List out, int dstStride, int x1,
+void _resizeNearest(OrientedSource src, Uint8List out, int dstStride, int x1,
     int y1, int w, int h, Int32List scaleX, Int32List scaleY) {
   final k = src.k;
   final s = src.bytes;
@@ -160,7 +162,7 @@ void _resizeNearest(_OrientedSource src, Uint8List out, int dstStride, int x1,
   }
 }
 
-void _resizeLinear(_OrientedSource src, Uint8List out, int dstStride, int x1,
+void _resizeLinear(OrientedSource src, Uint8List out, int dstStride, int x1,
     int y1, int w, int h, double dx, double dy) {
   final nc = src.k;
   final maxX = src.width - 1;
@@ -336,7 +338,7 @@ void _blendMixedLinearPixel(
   out[outOffset + alphaOffset] = alpha.toInt();
 }
 
-void _resizeAverage(_OrientedSource src, Uint8List out, int dstStride, int x1,
+void _resizeAverage(OrientedSource src, Uint8List out, int dstStride, int x1,
     int y1, int w, int h, double dx, double dy) {
   final nc = src.k;
   final ax1s = Int32List(w);
@@ -382,7 +384,7 @@ void _resizeAverage(_OrientedSource src, Uint8List out, int dstStride, int x1,
   }
 }
 
-void _resizeAverageAlpha(_OrientedSource source, Uint8List out, int dstStride,
+void _resizeAverageAlpha(OrientedSource source, Uint8List out, int dstStride,
     int x1, int y1, int w, int h, double dy, Int32List ax1s, Int32List ax2s) {
   final bytes = source.bytes;
   final colStep = source.colStep;
@@ -466,36 +468,6 @@ void resizeDownAverageAlpha(Uint8List bytes, int sourceWidth, int channels,
   }
 }
 
-/// Downscales [bytes] of 2 or 4 channels linearly in place for resize, and
-/// uses center pixel as tap outside right or bottom edge, as
-/// Image.getPixelLinear does
-void resizeDownLinearAlpha(Uint8List bytes, int sourceWidth, int sourceHeight,
-    int channels, int width, int height, double stepX, double stepY) {
-  var outOffset = 0;
-  for (var y = 0; y < height; ++y) {
-    final sourceY = y * stepY;
-    final floorY = sourceY.toInt();
-    final fractionY = sourceY - floorY;
-    final rowStart = floorY * sourceWidth;
-    final nextRowStart = rowStart + sourceWidth;
-    final hasNextRow = floorY + 1 < sourceHeight;
-
-    for (var x = 0; x < width; ++x) {
-      final sourceX = x * stepX;
-      final floorX = sourceX.toInt();
-      final hasNextColumn = floorX + 1 < sourceWidth;
-      final center = (rowStart + floorX) * channels;
-      final right = hasNextColumn ? center + channels : center;
-      final below = hasNextRow ? (nextRowStart + floorX) * channels : center;
-      final diagonal = hasNextColumn && hasNextRow ? below + channels : center;
-
-      blendLinearAlphaPixel(bytes, center, right, below, diagonal,
-          sourceX - floorX, fractionY, bytes, outOffset, channels);
-      outOffset += channels;
-    }
-  }
-}
-
 /// Sums 1 block of uint8 pixels with alpha in last of 2 or 4 channels, plain
 /// and weighted by alpha, since unweighted average mixes RGB of fully
 /// transparent pixels into edge pixels of [hasMixedAlpha] blocks
@@ -572,7 +544,7 @@ void _sumRow(Uint8List src, int si, int n, int step, int nc, Int32List sums) {
 
 // Matches Image.getPixelCubic: a tap whose row or column is outside the
 // image uses the center pixel.
-void _resizeCubic(_OrientedSource src, Uint8List out, int dstStride, int x1,
+void _resizeCubic(OrientedSource src, Uint8List out, int dstStride, int x1,
     int y1, int w, int h, double dx, double dy) {
   final nc = src.k;
   final s = src.bytes;

@@ -9,6 +9,7 @@ import '../util/_frame_sizes.dart';
 import '../util/_linear_rgb.dart';
 import '../util/image_exception.dart';
 import '_resize_bytes.dart';
+import '_resize_filtered.dart';
 import 'bake_orientation.dart';
 import 'copy_resize.dart';
 
@@ -133,10 +134,9 @@ Image resize(Image src,
       width <= src.width &&
       height <= src.height &&
       uint8Frames;
-  final bufferedCubic = interpolation == Interpolation.cubic &&
-      uint8Downscale &&
-      (!maintainAspect ||
-          (backgroundColor == null && w == width && h == height));
+  final isFiltered = interpolation == Interpolation.linear ||
+      interpolation == Interpolation.cubic ||
+      interpolation == Interpolation.lanczos;
   final nearestBytes = interpolation == Interpolation.nearest &&
       uint8Frames &&
       src.frames.every((f) =>
@@ -194,12 +194,13 @@ Image resize(Image src,
 
   // Enlarging either axis can overwrite source pixels that are still needed,
   // even when the destination has the same or a smaller total pixel count.
-  // Cubic also reads previous neighbors. Letterbox padding is unsupported
-  // in place: offsets move writes ahead of unread source pixels, and clearing
-  // the background would erase the source before it is sampled.
+  // Filtering supports only some formats in place. Letterbox padding is
+  // unsupported in place: offsets move writes ahead of unread source pixels,
+  // and clearing the background would erase the source before it is sampled.
   if (width > src.width ||
       height > src.height ||
-      (interpolation == Interpolation.cubic && !bufferedCubic) ||
+      (isFiltered &&
+          !(uniqueData && src.frames.every(canResizeFilteredInPlace))) ||
       (maintainAspect && (x1 != 0 || y1 != 0 || w != width || h != height))) {
     return copyResize(src,
         width: width,
@@ -209,13 +210,19 @@ Image resize(Image src,
         interpolation: interpolation);
   }
 
+  if (isFiltered) {
+    for (final frame in src.frames) {
+      resizeFilteredInPlace(frame, width, height, interpolation);
+    }
+    return src;
+  }
+
   if (uint8Downscale &&
       x1 == 0 &&
       y1 == 0 &&
       w == width &&
       h == height &&
-      !(maintainAspect && backgroundColor != null) &&
-      interpolation != Interpolation.cubic) {
+      !(maintainAspect && backgroundColor != null)) {
     for (final frame in src.frames) {
       _resizeDownBytes(frame, width, height, interpolation);
     }
@@ -344,23 +351,6 @@ Image resize(Image src,
           }
         }
       }
-    } else {
-      final rows = bufferedCubic ? _CubicRows(frame) : null;
-      final sampler = rows ?? frame;
-      for (var y = 0; y < h; ++y) {
-        final sy2 = y * dy;
-        rows?.prepare(sy2.toInt());
-        for (var x = 0; x < w; ++x) {
-          final sx2 = x * dx;
-          final p = sampler.getPixelInterpolate(x1 + sx2, y1 + sy2,
-              interpolation: interpolation);
-          dst.data!.width = width;
-          dst.data!.height = height;
-          dst.setPixel(x, y, p);
-          dst.data!.width = origWidth;
-          dst.data!.height = origHeight;
-        }
-      }
     }
 
     dst.data!.width = width;
@@ -388,13 +378,6 @@ void _resizeDownBytes(
   // RGB, so images with alpha channel use separate loops
   if (nc.isEven && interpolation == Interpolation.average) {
     resizeDownAverageAlpha(bytes, sw, nc, width, height, dx, dy);
-    frame.data!.width = width;
-    frame.data!.height = height;
-    return;
-  }
-
-  if (nc.isEven && interpolation == Interpolation.linear) {
-    resizeDownLinearAlpha(bytes, sw, sh, nc, width, height, dx, dy);
     frame.data!.width = width;
     frame.data!.height = height;
     return;
@@ -451,43 +434,9 @@ void _resizeDownBytes(
       }
       break;
     case Interpolation.linear:
-      // As Image.getPixelLinear: taps past the right or bottom edge use the
-      // center pixel.
-      for (var y = 0; y < height; ++y) {
-        final fy = y * dy;
-        final iy = fy.toInt();
-        final ky = fy - iy;
-        final ny = iy + 1;
-        final r0 = iy * sw;
-        final r1 = ny * sw;
-        for (var x = 0; x < width; ++x) {
-          final fx = x * dx;
-          final ix = fx.toInt();
-          final kx = fx - ix;
-          final nx = ix + 1;
-          final cc = (r0 + ix) * nc;
-          final cn = ny >= sh ? cc : (r1 + ix) * nc;
-          final nc0 = nx >= sw ? cc : (r0 + nx) * nc;
-          final nn = nx >= sw || ny >= sh ? cc : (r1 + nx) * nc;
-          for (var c = 0; c < nc; ++c) {
-            final icc = bytes[cc + c];
-            final inc = bytes[nc0 + c];
-            final icn = bytes[cn + c];
-            final inn = bytes[nn + c];
-            final v = icc +
-                kx * (inc - icc + ky * (icc + inn - icn - inc)) +
-                ky * (icn - icc);
-            bytes[di++] = v < 0
-                ? 0
-                : v > 255
-                    ? 255
-                    : v.toInt();
-          }
-        }
-      }
-      break;
     case Interpolation.cubic:
-      throw ImageException('cubic is not supported');
+    case Interpolation.lanczos:
+      throw ImageException('${interpolation.name} is not supported');
   }
   frame.data!.width = width;
   frame.data!.height = height;
@@ -511,39 +460,4 @@ void _resizeNearestBuffer(Image frame, int width, int height,
   }
   frame.data!.width = width;
   frame.data!.height = height;
-}
-
-// Reuse Image's cubic arithmetic and bounds handling, replacing only reads.
-// This relies on getPixelCubic -> getPixelSafe -> virtual getPixel dispatch.
-// Direct data reads in that chain would bypass the cache and require adapting
-// this sampler; immutable-source comparison tests protect that assumption.
-// During downscaling, output row y ends before source row y + 1. Newly
-// needed future rows are untouched; overlapping neighbors stay in the ring.
-class _CubicRows extends Image {
-  final Image _rows;
-  final List<int> _tags = List.filled(4, -1);
-
-  _CubicRows(Image source)
-      : _rows = Image(
-            width: source.width, height: 4, numChannels: source.numChannels),
-        super.empty() {
-    data = source.data;
-  }
-
-  void prepare(int centerY) {
-    final stride = width * numChannels;
-    final source = data!.toUint8List();
-    final cached = _rows.data!.toUint8List();
-    for (var y = centerY - 1; y <= centerY + 2; y++) {
-      if (y < 0 || y >= height) continue;
-      final slot = y % 4;
-      if (_tags[slot] == y) continue;
-      cached.setRange(slot * stride, (slot + 1) * stride, source, y * stride);
-      _tags[slot] = y;
-    }
-  }
-
-  @override
-  Pixel getPixel(int x, int y, [Pixel? pixel]) =>
-      _rows.getPixel(x, y % 4, pixel);
 }

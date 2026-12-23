@@ -1,3 +1,8 @@
+# 4.15.0
+
+* `linear` and `cubic` resizing blend all the pixels when shrinking, instead of skipping most of them.
+* Add `Interpolation.lanczos`.
+
 # 4.14.0
 
 * Decode BMP BI_RLE8 and BI_RLE4 images.

@@ -9,6 +9,7 @@ import '../util/_frame_sizes.dart';
 import '../util/_linear_rgb.dart';
 import '../util/image_exception.dart';
 import '_resize_bytes.dart';
+import '_resize_filtered.dart';
 import 'bake_orientation.dart';
 
 double _linear(
@@ -78,10 +79,12 @@ Image _resizeMixedFrames(Image src,
 /// highlights, from darkening as the image shrinks. It has no effect with
 /// [Interpolation.nearest].
 ///
-/// [Interpolation.linear], [Interpolation.cubic] and [Interpolation.average]
-/// weight each pixel's color by its alpha where the blended pixels have
-/// different alpha, so the color of fully transparent pixels has no effect on
-/// visible pixels.
+/// When shrinking, [Interpolation.linear], [Interpolation.cubic] and
+/// [Interpolation.lanczos] blend all the source pixels each pixel covers.
+///
+/// All the interpolations but [Interpolation.nearest] weight each pixel's color
+/// by its alpha where the blended pixels have different alpha, so the color of
+/// fully transparent pixels has no effect on visible pixels.
 ///
 /// Frames can have different sizes, such as those of an icon. If
 /// [proportionalResize] is true, [width] and [height] are the size of the
@@ -216,6 +219,12 @@ Image copyResize(Image src,
 
     if (maintainAspect && backgroundColor != null) {
       dst.clear(backgroundColor);
+    }
+
+    if (usesFilteredResize(interpolation, dx, dy)) {
+      resizeFiltered(frame, dst, interpolation, x1, y1, w, h, dx, dy,
+          orientation: orientation);
+      continue;
     }
 
     if (resizeBytes(

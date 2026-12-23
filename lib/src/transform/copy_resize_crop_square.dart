@@ -6,6 +6,7 @@ import '../util/_circle_test.dart';
 import '../util/_linear_rgb.dart';
 import '../util/_without_palette.dart';
 import '../util/image_exception.dart';
+import '_resize_filtered.dart';
 
 /// Returns a resized and square cropped copy of the [src] image of [size] size.
 /// Every frame is cropped to the same size, even if their sizes are different,
@@ -23,6 +24,11 @@ Image copyResizeCropSquare(Image src,
     bool linearBlend = false}) {
   if (size <= 0) {
     throw ImageException('Invalid size');
+  }
+
+  // Only resizing averages blocks of pixels.
+  if (interpolation == Interpolation.average) {
+    interpolation = Interpolation.linear;
   }
 
   // Rounded corners write RGBA values, not palette indices.
@@ -77,6 +83,12 @@ Image copyResizeCropSquare(Image src,
     firstFrame?.addFrame(dst);
     firstFrame ??= dst;
 
+    final isFiltered = usesFilteredResize(interpolation, dx, dy);
+    if (isFiltered) {
+      resizeFiltered(frame, dst, interpolation, 0, 0, size, size, dx, dy,
+          srcX: xOffset * dx, srcY: yOffset * dy);
+    }
+
     // Rounded corners
     if (radius > 0) {
       final rad = radius.round();
@@ -127,7 +139,9 @@ Image copyResizeCropSquare(Image src,
           }
         }
 
-        if (interpolation == Interpolation.nearest) {
+        if (isFiltered) {
+          p.a *= a;
+        } else if (interpolation == Interpolation.nearest) {
           final sy = ((p.y + yOffset) * dy).toInt();
           final sp = frame.getPixel(scaleX![p.x], sy);
           p.setRgba(sp.r, sp.g, sp.b, sp.a * a);
@@ -141,6 +155,10 @@ Image copyResizeCropSquare(Image src,
         }
       }
 
+      continue;
+    }
+
+    if (isFiltered) {
       continue;
     }
 

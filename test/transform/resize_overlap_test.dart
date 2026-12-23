@@ -232,54 +232,44 @@ void main() {
       _expectNearest(dst, 4, 4);
     });
 
-    test('cubic downscale reads every sample from the original image', () {
-      final src = _pattern();
-      final originalData = src.data;
-      final expected = Image(width: 7, height: 7);
-      for (var y = 0; y < 7; y++) {
-        for (var x = 0; x < 7; x++) {
-          expected.setPixel(x, y, src.getPixelCubic(x * (8 / 7), y * (8 / 7)));
-        }
-      }
-      final dst =
-          resize(src, width: 7, height: 7, interpolation: Interpolation.cubic);
-      expect(
-          dst.getBytes().take(7 * 7 * 3), orderedEquals(expected.getBytes()));
-      expect(identical(dst, src), isTrue);
-      expect(identical(dst.data, originalData), isTrue);
-      expect([src.width, src.height], [7, 7]);
-    });
-
-    test('buffered cubic matches copyResize across small dimensions', () {
-      for (var sw = 1; sw <= 10; sw++) {
-        for (var sh = 1; sh <= 10; sh++) {
-          for (var w = 1; w <= sw; w++) {
-            for (var h = 1; h <= sh; h++) {
-              for (var channels = 1; channels <= 4; channels++) {
-                final src = Image(width: sw, height: sh, numChannels: channels);
-                for (final p in src) {
-                  p.setRgba(
-                      (p.x * 71 + p.y * 19) % 256,
-                      (p.x * 13 + p.y * 97) % 256,
-                      (p.x * 41 + p.y * 37) % 256,
-                      (p.x * 29 + p.y * 53) % 256);
+    for (final interpolation in [
+      Interpolation.linear,
+      Interpolation.cubic,
+      Interpolation.lanczos
+    ]) {
+      test('in-place ${interpolation.name} matches copyResize at small sizes',
+          () {
+        for (var sw = 1; sw <= 10; sw++) {
+          for (var sh = 1; sh <= 10; sh++) {
+            for (var w = 1; w <= sw; w++) {
+              for (var h = 1; h <= sh; h++) {
+                for (var channels = 1; channels <= 4; channels++) {
+                  final src =
+                      Image(width: sw, height: sh, numChannels: channels);
+                  for (final p in src) {
+                    p.setRgba(
+                        (p.x * 71 + p.y * 19) % 256,
+                        (p.x * 13 + p.y * 97) % 256,
+                        (p.x * 41 + p.y * 37) % 256,
+                        (p.x * 29 + p.y * 53) % 256);
+                  }
+                  final expected = copyResize(src,
+                      width: w, height: h, interpolation: interpolation);
+                  final data = src.data;
+                  final dst = resize(src,
+                      width: w, height: h, interpolation: interpolation);
+                  expect(dst.getBytes().take(w * h * channels),
+                      orderedEquals(expected.getBytes()),
+                      reason: '$sw x $sh -> $w x $h, channels=$channels');
+                  expect(identical(dst, src), isTrue);
+                  expect(identical(dst.data, data), isTrue);
                 }
-                final expected = copyResize(src,
-                    width: w, height: h, interpolation: Interpolation.cubic);
-                final data = src.data;
-                final dst = resize(src,
-                    width: w, height: h, interpolation: Interpolation.cubic);
-                expect(dst.getBytes().take(w * h * channels),
-                    orderedEquals(expected.getBytes()),
-                    reason: '$sw x $sh -> $w x $h, channels=$channels');
-                expect(identical(dst, src), isTrue);
-                expect(identical(dst.data, data), isTrue);
               }
             }
           }
         }
-      }
-    });
+      });
+    }
 
     test('buffered cubic preserves animation and uses one buffer per frame',
         () {
@@ -302,7 +292,7 @@ void main() {
       }
     });
 
-    test('cubic keeps copy fallback for aspect handling and non-uint8', () {
+    test('cubic falls back for letterboxing and shrinks uint16 in place', () {
       for (final src in [
         _pattern(),
         Image(width: 8, height: 8, format: Format.uint16)
@@ -319,9 +309,10 @@ void main() {
             height: 5,
             maintainAspect: aspect,
             interpolation: Interpolation.cubic);
-        expect(identical(dst, src), isFalse);
-        expect([src.width, src.height], [8, 8]);
-        expect(dst.getBytes(), orderedEquals(expected.getBytes()));
+        expect(identical(dst, src), !aspect);
+        expect([src.width, src.height], aspect ? [8, 8] : [7, 5]);
+        final bytes = expected.getBytes();
+        expect(dst.getBytes().take(bytes.length), orderedEquals(bytes));
       }
     });
 

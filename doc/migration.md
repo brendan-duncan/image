@@ -63,8 +63,8 @@ import 'package:image/image.dart' as img;
 | `contrast(src, c)` | `contrast(src, contrast: c)` |
 | `arial_14`, `arial_24`, `arial_48` | `arial14`, `arial24`, `arial48` |
 
-Unchanged: `copyResize` (same `width`, `height` and `interpolation` parameters, with the same
-`Interpolation` names: `nearest`, `linear`, `cubic` and `average`), `ImageException`, `BitmapFont`,
+Unchanged: `copyResize` (same `width`, `height` and `interpolation` parameters, and the
+`Interpolation` names `nearest`, `linear`, `cubic` and `average`), `ImageException`, `BitmapFont`,
 `readFontZip`, and the `encodeJpg(quality:)` and `encodePng(level:)` options.
 
 ## Images

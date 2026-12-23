@@ -50,9 +50,13 @@ Image _grayAlpha(Format format, {int width = 8, int height = 8}) {
 
 void _expectGrayAlpha(Image image, Format format, String reason) {
   final s = _samples(format);
+  // Blending 64-bit floats can round the last digit.
+  final tolerance = format == Format.float64 ? 1e-12 : 0;
   for (final p in image) {
-    expect(p.r, equals(s.gray), reason: '$reason: gray at ${p.x},${p.y}');
-    expect(p.a, equals(s.alpha), reason: '$reason: alpha at ${p.x},${p.y}');
+    expect(p.r, closeTo(s.gray, tolerance),
+        reason: '$reason: gray at ${p.x},${p.y}');
+    expect(p.a, closeTo(s.alpha, tolerance),
+        reason: '$reason: alpha at ${p.x},${p.y}');
   }
 }
 
