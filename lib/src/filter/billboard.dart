@@ -29,8 +29,8 @@ Image billboard(Image src,
     scratch = copyFrameReusing(frame, scratch);
     final orig = scratch;
     for (final p in frame) {
-      final uvX = p.x / (w - 1);
-      final uvY = p.y / (h - 1);
+      final uvX = p.x / max(w - 1, 1);
+      final uvY = p.y / max(h - 1, 1);
 
       final offX = (uvX / (grid * stepX)).floor();
       final offY = (uvY / (grid * stepY)).floor();

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../color/channel.dart';
 import '../image/image.dart';
 import '../image/interpolation.dart';
@@ -33,8 +35,8 @@ Image stretchDistortion(Image src,
   for (final frame in src.frames) {
     scratch = copyFrameReusing(frame, scratch);
     final orig = scratch;
-    final w = frame.width - 1;
-    final h = frame.height - 1;
+    final w = max(frame.width - 1, 1);
+    final h = max(frame.height - 1, 1);
     final cx = centerX ?? frame.width ~/ 2;
     final cy = centerY ?? frame.height ~/ 2;
     final nCntX = 2 * (cx / w) - 1;

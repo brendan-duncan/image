@@ -49,8 +49,8 @@ Image vignette(Image src,
   if (src.hasPalette) {
     src = withoutPalette(src);
   }
-  final h = src.height - 1;
-  final w = src.width - 1;
+  final h = max(src.height - 1, 1);
+  final w = max(src.width - 1, 1);
   final cr = color?.rNormalized ?? 0;
   final cg = color?.gNormalized ?? 0;
   final cb = color?.bNormalized ?? 0;
@@ -58,8 +58,9 @@ Image vignette(Image src,
   final aspect = w / h;
   for (final frame in src.frames) {
     for (final p in frame) {
-      final dx = (0.5 - (p.x / w)) * aspect;
-      final dy = 0.5 - (p.y / h);
+      // A single row or column is in the middle of the image.
+      final dx = src.width > 1 ? (0.5 - (p.x / w)) * aspect : 0;
+      final dy = src.height > 1 ? 0.5 - (p.y / h) : 0;
 
       num d = sqrt(dx * dx + dy * dy);
       d = 1 - _smoothStep(end, start, d);

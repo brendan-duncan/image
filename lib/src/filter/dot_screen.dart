@@ -21,8 +21,8 @@ Image dotScreen(Image src,
   final s = sin(angle);
   final c = cos(angle);
   for (final frame in src.frames) {
-    final w = frame.width - 1;
-    final h = frame.height - 1;
+    final w = max(frame.width - 1, 1);
+    final h = max(frame.height - 1, 1);
     final cntX = (centerX ?? w ~/ 2) / w;
     final cntY = (centerY ?? h ~/ 2) / h;
 
