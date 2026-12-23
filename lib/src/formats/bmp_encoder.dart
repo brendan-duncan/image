@@ -26,7 +26,11 @@ class BmpEncoder extends Encoder {
     var palette = image.palette;
     final format = image.format;
 
-    if (format == Format.uint1 && nc == 1 && palette == null) {
+    if (palette != null && nc == 1) {
+      // => uint8,1 - BMP palettes are RGB, so can't hold grayscale
+      image = image.convert(format: Format.uint8);
+      palette = null;
+    } else if (format == Format.uint1 && nc == 1 && palette == null) {
       // add palette
       palette = PaletteUint8(2, 3)
         ..setRgb(0, 0, 0, 0)
@@ -42,12 +46,16 @@ class BmpEncoder extends Encoder {
       // => uint8 palette
       image = image.convert(format: Format.uint8, withPalette: true);
       palette = image.palette;
-    } else if (format == Format.uint2 ||
-        (format == Format.uint4 && palette == null)) {
-      // => uint8,[1,3] - there is no 2bpp BMP
-      image = image.convert(format: Format.uint8);
+    } else if (format == Format.uint2) {
+      // => uint4,1 or uint4 palette - there is no 2bpp BMP
+      image = image.convert(format: Format.uint4, withPalette: palette != null);
       palette = image.palette;
-    } else if (format == Format.uint8 && nc == 1 && palette == null) {
+    } else if (format == Format.uint4 && nc == 3 && palette == null) {
+      // => uint8,3
+      image = image.convert(format: Format.uint8);
+    } else if ((format == Format.uint4 || format == Format.uint8) &&
+        nc == 1 &&
+        palette == null) {
       // Written as is: the grayscale values index the gray palette that's
       // written when there is no palette.
     } else if (format == Format.uint8 && nc == 2) {
@@ -138,7 +146,7 @@ class BmpEncoder extends Encoder {
         ..writeUint32(0); // reserved
     }
 
-    if (bpp == 1 || bpp == 2 || bpp == 4 || bpp == 8) {
+    if (bpp == 1 || bpp == 4 || bpp == 8) {
       if (palette != null) {
         //final palette = image.palette!;
         final l = palette.numColors > implicitPaletteSize
@@ -170,15 +178,6 @@ class BmpEncoder extends Encoder {
             ..writeByte(255)
             ..writeByte(255)
             ..writeByte(0);
-        } else if (bpp == 2) {
-          for (var pi = 0; pi < 4; ++pi) {
-            final v = pi * 85;
-            out
-              ..writeByte(v)
-              ..writeByte(v)
-              ..writeByte(v)
-              ..writeByte(0);
-          }
         } else if (bpp == 4) {
           for (var pi = 0; pi < 16; ++pi) {
             final v = pi * 17;
@@ -208,7 +207,7 @@ class BmpEncoder extends Encoder {
     }
 
     // Write image data
-    if (bpp == 1 || bpp == 2 || bpp == 4 || bpp == 8) {
+    if (bpp == 1 || bpp == 4 || bpp == 8) {
       var offset = image.lengthInBytes - imageStride;
       final h = image.height;
       for (var y = 0; y < h; ++y) {
@@ -216,15 +215,6 @@ class BmpEncoder extends Encoder {
 
         if (bpp == 1) {
           out.writeBytes(bytes);
-        } else if (bpp == 2) {
-          final l = bytes.length;
-          for (var xi = 0; xi < l; ++xi) {
-            final b = bytes[xi];
-            final left = b >> 4;
-            final right = b & 0x0f;
-            final rb = (right << 4) | left;
-            out.writeByte(rb);
-          }
         } else if (bpp == 4) {
           final l = bytes.length;
           for (var xi = 0; xi < l; ++xi) {

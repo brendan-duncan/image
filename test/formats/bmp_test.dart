@@ -277,6 +277,67 @@ void main() {
         }
       }
     });
+
+    test('2 bit images and 4 bit grayscale are written with 4 bits', () {
+      for (final (format, numChannels, withPalette) in [
+        (Format.uint2, 1, false),
+        (Format.uint2, 3, true),
+        (Format.uint4, 1, false),
+      ]) {
+        // Rows of 5 pixels take 3 bytes, and are padded to 4.
+        final image = Image(
+            width: 5,
+            height: 3,
+            format: format,
+            numChannels: numChannels,
+            withPalette: withPalette);
+        final numValues = format == Format.uint2 ? 4 : 16;
+        for (var i = 0; withPalette && i < numValues; ++i) {
+          image.palette!.setRgb(i, 200 - i * 50, i * 10, i * 60);
+        }
+        for (final p in image) {
+          p.index = (p.x + p.y * 5) % numValues;
+        }
+
+        final bytes = encodeBmp(image);
+        final reason = '$format, $numChannels channels, $withPalette';
+        expect(bytes[28], 4, reason: reason);
+        final decoded = decodeBmp(bytes)!;
+        expect(decoded.format, Format.uint4);
+        for (final p in image) {
+          final q = decoded.getPixel(p.x, p.y);
+          final v = (p.rNormalized * 255).round();
+          expect(
+              [q.r, q.g, q.b], numChannels == 1 ? [v, v, v] : [p.r, p.g, p.b],
+              reason: reason);
+        }
+      }
+    });
+
+    test('a palette of grays keeps its grays', () {
+      for (final format in [
+        Format.uint1,
+        Format.uint2,
+        Format.uint4,
+        Format.uint8
+      ]) {
+        final image = Image(
+            width: 2,
+            height: 1,
+            format: format,
+            numChannels: 1,
+            withPalette: true);
+        image.palette!
+          ..setRgb(0, 201, 0, 0)
+          ..setRgb(1, 77, 0, 0);
+        image.setPixelIndex(1, 0, 1);
+        final decoded = decodeBmp(encodeBmp(image))!;
+        for (final (x, v) in [(0, 201), (1, 77)]) {
+          final p = decoded.getPixel(x, 0);
+          expect([p.r, p.g, p.b], [v, v, v], reason: '$format');
+        }
+      }
+    });
   });
 }
 
