@@ -300,7 +300,7 @@ Color members (these work on a `Pixel` too):
 ```dart
 num r = c.r; // also g, b, a; all can be set
 num rn = c.rNormalized; // r / maxChannelValue, in [0, 1]; also g, b, a, and can be set
-num l = c.luminance; // brightness: 0.299 r + 0.587 g + 0.114 b
+num l = c.luminance; // brightness: 0.299 r + 0.587 g + 0.114 b, or r with 1 or 2 channels
 num ln = c.luminanceNormalized; // luminance in [0, 1]
 num ch0 = c[0]; // channel by index
 num v = c.getChannel(Channel.green); // channel by Channel enum
@@ -324,7 +324,7 @@ used by `getChannel`, by the `maskChannel` parameter of filters, and by `remapCo
 | Channel | Value |
 |---|---|
 | `red`, `green`, `blue`, `alpha` | The color channel. |
-| `luminance` | Not stored; the brightness computed from red, green and blue. |
+| `luminance` | Not stored; the brightness computed from red, green and blue, or the gray value of 1 and 2 channel images. |
 
 ### Alpha
 

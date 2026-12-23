@@ -1,7 +1,6 @@
 import '../color/channel.dart';
 import '../image/image.dart';
 import '../util/_without_palette.dart';
-import '../util/color_util.dart';
 
 /// Apply sepia tone to the image.
 ///
@@ -19,7 +18,7 @@ Image sepia(Image src,
       final r = p.rNormalized;
       final g = p.gNormalized;
       final b = p.bNormalized;
-      final y = getLuminanceRgb(r, g, b);
+      final y = p.luminanceNormalized;
       final msk = mask?.getPixel(p.x, p.y).getChannelNormalized(maskChannel);
       final mx = (msk ?? 1) * amount;
       p

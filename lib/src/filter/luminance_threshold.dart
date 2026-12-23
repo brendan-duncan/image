@@ -17,8 +17,10 @@ Image luminanceThreshold(Image src,
   }
   for (final frame in src.frames) {
     for (final p in frame) {
-      final y =
-          0.3 * p.rNormalized + 0.59 * p.gNormalized + 0.11 * p.bNormalized;
+      // Images with 1 or 2 channels are already grayscale.
+      final y = p.length < 3
+          ? p.rNormalized
+          : 0.3 * p.rNormalized + 0.59 * p.gNormalized + 0.11 * p.bNormalized;
       if (outputColor) {
         final l = max(0, y - threshold);
         final sl = sign(l);
