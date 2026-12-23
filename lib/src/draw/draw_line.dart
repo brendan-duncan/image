@@ -27,7 +27,15 @@ Image drawLine(Image image,
     Image? mask,
     Channel maskChannel = Channel.luminance}) {
   final line = [x1, y1, x2, y2];
-  if (!clipLine(line, [0, 0, image.width - 1, image.height - 1])) {
+  // A thick line can be visible while its center is outside of the image.
+  final margin = thickness > 1 ? thickness.ceil() : 0;
+  final bounds = [
+    -margin,
+    -margin,
+    image.width - 1 + margin,
+    image.height - 1 + margin
+  ];
+  if (!clipLine(line, bounds)) {
     return image;
   }
 

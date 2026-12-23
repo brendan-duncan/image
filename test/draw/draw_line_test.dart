@@ -217,5 +217,21 @@ void main() {
       // 99 is rounding in the blend.
       expect(image.every((p) => p.r >= 99), isTrue);
     });
+    test('drawLine draws the visible part of a thick line off the edge', () {
+      for (final offset in [-1, 8]) {
+        for (final horizontal in [true, false]) {
+          final image = Image(width: 8, height: 8);
+          drawLine(image,
+              x1: horizontal ? 0 : offset,
+              y1: horizontal ? offset : 0,
+              x2: horizontal ? 7 : offset,
+              y2: horizontal ? offset : 7,
+              color: ColorRgb8(255, 0, 0),
+              thickness: 3);
+          expect(image.where((p) => p.r == 255).length, 8,
+              reason: 'offset $offset, horizontal $horizontal');
+        }
+      }
+    });
   });
 }
