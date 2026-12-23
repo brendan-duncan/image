@@ -246,7 +246,7 @@ class PixelUint16 extends Iterable<num> implements Pixel {
       ? luminance
       // A 2 channel image is grayscale+alpha, so the color channels are
       // the gray sample and alpha is channel 1.
-      : numChannels == 2
+      : length == 2
           ? (channel == Channel.alpha ? a : r)
           : get(channel.index);
 

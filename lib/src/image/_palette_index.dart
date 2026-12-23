@@ -19,7 +19,7 @@ num paletteIndexFor(Palette to, Color c) {
   final r = from.getRed(i) / fm;
   final g = from.numChannels >= 3 ? from.getGreen(i) / fm : r;
   final b = from.numChannels >= 3 ? from.getBlue(i) / fm : r;
-  final a = from.numChannels >= 4 ? from.getAlpha(i) / fm : 1.0;
+  final a = from.getAlpha(i) / fm;
 
   final tm = to.maxChannelValue;
   final tc = to.numChannels;
@@ -28,7 +28,7 @@ num paletteIndexFor(Palette to, Color c) {
     final dr = tr - r;
     final dg = (tc >= 3 ? to.getGreen(j) / tm : tr) - g;
     final db = (tc >= 3 ? to.getBlue(j) / tm : tr) - b;
-    final da = (tc >= 4 ? to.getAlpha(j) / tm : 1.0) - a;
+    final da = to.getAlpha(j) / tm - a;
     return dr * dr + dg * dg + db * db + da * da;
   }
 

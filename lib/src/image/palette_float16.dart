@@ -39,11 +39,10 @@ class PaletteFloat16 extends Palette {
   void setRgb(int index, num r, num g, num b) {
     index *= numChannels;
     data[index] = Float16.doubleToFloat16(r.toDouble());
-    if (numChannels > 1) {
+    // A 2 channel palette is grayscale+alpha; setRgb leaves alpha alone.
+    if (numChannels > 2) {
       data[index + 1] = Float16.doubleToFloat16(g.toDouble());
-      if (numChannels > 2) {
-        data[index + 2] = Float16.doubleToFloat16(b.toDouble());
-      }
+      data[index + 2] = Float16.doubleToFloat16(b.toDouble());
     }
   }
 
@@ -51,13 +50,14 @@ class PaletteFloat16 extends Palette {
   void setRgba(int index, num r, num g, num b, num a) {
     index *= numChannels;
     data[index] = Float16.doubleToFloat16(r.toDouble());
-    if (numChannels > 1) {
+    if (numChannels == 2) {
+      // A 2 channel palette is grayscale+alpha.
+      data[index + 1] = Float16.doubleToFloat16(a.toDouble());
+    } else if (numChannels > 2) {
       data[index + 1] = Float16.doubleToFloat16(g.toDouble());
-      if (numChannels > 2) {
-        data[index + 2] = Float16.doubleToFloat16(b.toDouble());
-        if (numChannels > 3) {
-          data[index + 3] = Float16.doubleToFloat16(a.toDouble());
-        }
+      data[index + 2] = Float16.doubleToFloat16(b.toDouble());
+      if (numChannels > 3) {
+        data[index + 3] = Float16.doubleToFloat16(a.toDouble());
       }
     }
   }
@@ -75,6 +75,9 @@ class PaletteFloat16 extends Palette {
 
   @override
   num getGreen(int index) {
+    if (numChannels == 2) {
+      return getRed(index);
+    }
     if (numChannels < 2) {
       return 0.0;
     }
@@ -84,6 +87,9 @@ class PaletteFloat16 extends Palette {
 
   @override
   num getBlue(int index) {
+    if (numChannels == 2) {
+      return getRed(index);
+    }
     if (numChannels < 3) {
       return 0.0;
     }
@@ -95,19 +101,30 @@ class PaletteFloat16 extends Palette {
   num getAlpha(int index) {
     // Palette without alpha channel is opaque as in PaletteUint8: when
     // getAlpha returned 0, pixel.a of image with this palette was 0
-    if (numChannels < 4) {
+    if (numChannels < 4 && numChannels != 2) {
       return maxChannelValue;
     }
     index *= numChannels;
-    return Float16.float16ToDouble(data[index + 3]);
+    return Float16.float16ToDouble(data[index + (numChannels == 2 ? 1 : 3)]);
   }
 
   @override
   void setRed(int index, num value) => set(index, 0, value);
   @override
-  void setGreen(int index, num value) => set(index, 1, value);
+  void setGreen(int index, num value) {
+    if (numChannels > 2) {
+      set(index, 1, value);
+    }
+  }
+
   @override
-  void setBlue(int index, num value) => set(index, 2, value);
+  void setBlue(int index, num value) {
+    if (numChannels > 2) {
+      set(index, 2, value);
+    }
+  }
+
   @override
-  void setAlpha(int index, num value) => set(index, 3, value);
+  void setAlpha(int index, num value) =>
+      set(index, numChannels == 2 ? 1 : 3, value);
 }
