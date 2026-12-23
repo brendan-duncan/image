@@ -40,7 +40,7 @@ Image grayscale(Image src,
       _grayscaleUint8(frame.toUint8List(), frame.numChannels, amount);
     } else {
       for (final p in frame) {
-        final l = getLuminanceRgb(p.r, p.g, p.b);
+        final l = p.luminance;
         final msk = mask?.getPixel(p.x, p.y).getChannelNormalized(maskChannel);
         final mx = (msk ?? 1) * amount;
         if (mx != 1) {

@@ -117,6 +117,30 @@ void main() {
       expectSolidColor(src, color);
     });
 
+    test('luminance filters keep the gray level of 1 and 2 channel images', () {
+      for (final nc in [1, 2]) {
+        num filtered(num gray, Image Function(Image) filter) {
+          final src = Image(width: 1, height: 1, numChannels: nc);
+          src.getPixel(0, 0)
+            ..r = gray
+            ..a = 255;
+          final p = filter(src).getPixel(0, 0);
+          expect(p.a, 255);
+          return p.r;
+        }
+
+        expect(filtered(200, grayscale), 200);
+        expect(filtered(200, luminanceThreshold), 255);
+        expect(filtered(100, luminanceThreshold), 0);
+        expect(filtered(200, (i) => luminanceThreshold(i, outputColor: true)),
+            200);
+        // Sepia offsets red by 0.15 and blue by -0.12. One channel stores red,
+        // and two store the last one written, blue.
+        expect(filtered(100, sepia),
+            closeTo(100 + (nc == 1 ? 0.15 : -0.12) * 255, 1));
+      }
+    });
+
     test('reinhardTonemap compresses luminance into 0-1', () {
       final hdr = Image(width: 16, height: 16, format: Format.float32);
       for (final p in hdr) {

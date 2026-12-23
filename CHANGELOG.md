@@ -8,6 +8,7 @@
 * Decode and encode farbfeld images.
 * Add `fillLinearGradient` and `fillRadialGradient`, which can also create masks.
 * Fix 1 channel images having 30% of their `luminance`, which weakened masks.
+* Fix `grayscale`, `sepia` and `luminanceThreshold` darkening 1 channel images.
 * Fix EXIF sub-directories written without the offset that ends them, which some readers report as corrupt.
 * Fix JPEG encoding of grayscale and grayscale-alpha images.
 * Fix JPEG encoding of images with a 16 bit or float palette.
