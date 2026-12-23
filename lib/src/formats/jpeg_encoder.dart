@@ -29,6 +29,8 @@ class JpegEncoder extends Encoder {
     setQuality(quality);
   }
 
+  /// Sets [quality] for subsequent encodes, clamped to 1 through 100. Higher
+  /// values retain more detail and usually produce larger files.
   void setQuality(int quality) {
     quality = quality.clamp(1, 100).toInt();
 

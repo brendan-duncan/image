@@ -23,8 +23,11 @@ class IfdDirectory {
 
   bool get isEmpty => data.isEmpty && sub.isEmpty;
 
+  /// Copies the tags and nested directories into a new directory.
   IfdDirectory clone() => IfdDirectory.from(this);
 
+  /// Merges copies of the tags and subdirectories from [other] into this
+  /// directory. Matching entries are replaced and unrelated entries remain.
   void copy(IfdDirectory other) {
     other.data.forEach((tag, value) => data[tag] = value.clone());
     other.sub.directories
@@ -57,6 +60,7 @@ class IfdDirectory {
     return dataOffset;
   }
 
+  /// Checks for the numeric [tag] in this directory only.
   bool containsKey(int tag) => data.containsKey(tag);
 
   IfdValue? operator [](Object? tag) {
@@ -363,6 +367,9 @@ class IfdDirectory {
     }
   }
 
+  /// Stores signed [latitude] and [longitude] in decimal degrees as absolute
+  /// values and hemisphere tags. Negative values mean south and west. Call
+  /// this on the GPS directory.
   void setGpsLocation({
     required double latitude,
     required double longitude,

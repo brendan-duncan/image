@@ -5,12 +5,12 @@ import '../image/image.dart';
 import 'blend_mode.dart';
 import 'draw_pixel.dart';
 
-/// Draw a single character from [char] horizontally into [image] at position
-/// [x],[y] with the given [color].
+/// Draws the first character of [char] at ([x], [y]) using [font], optionally
+/// tinted with [color].
 ///
-/// If [linearBlend] is true, partly transparent and antialiased pixels are
-/// blended as linear light, the colors taken as sRGB, which is slower but
-/// keeps thin and soft edges from looking too dark.
+/// [blend] selects how colors combine. [linearBlend] blends sRGB in linear
+/// light. The [maskChannel] of [mask] controls local strength when blending.
+/// Modifies and returns [image].
 Image drawChar(Image image, String char,
     {required BitmapFont font,
     required int x,

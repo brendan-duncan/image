@@ -4,11 +4,10 @@ import '../image/image.dart';
 import '../util/_circle_test.dart';
 import '../util/_without_palette.dart';
 
-/// Returns a circle cropped copy of [src], centered at [centerX] and
-/// [centerY] and with the given [radius]. If [radius] is not provided,
-/// a radius filling the image will be used. If [centerX] is not provided,
-/// the horizontal mid-point of the image will be used. If [centerY] is not
-/// provided, the vertical mid-point of the image will be used.
+/// Returns a square crop with a circular edge around ([centerX], [centerY]).
+/// The default center is the image midpoint. [radius] defaults to half the
+/// shorter side, rounded down. Enable [antialias] for a smooth edge and use
+/// RGBA for transparency.
 Image copyCropCircle(Image src,
     {int? radius, int? centerX, int? centerY, bool antialias = true}) {
   centerX ??= src.width ~/ 2;

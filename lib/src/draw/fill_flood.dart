@@ -8,8 +8,16 @@ import '../image/pixel.dart';
 import '../util/color_util.dart';
 import '../util/math_util.dart';
 
-/// Fill the 4-connected shape containing [x],[y] in the image [src] with the
-/// given [color].
+/// Fills the connected region around ([x], [y]) with [color]. Only horizontal
+/// and vertical neighbors connect. An out-of-bounds starting point or fully
+/// transparent color leaves the image unchanged.
+///
+/// A [threshold] of zero requires an exact color match. A positive value
+/// allows similar colors in Lab space. [compareAlpha] includes opacity in the
+/// comparison.
+///
+/// The [maskChannel] of [mask] controls local strength when blending. Modifies
+/// and returns [src].
 Image fillFlood(Image src,
     {required int x,
     required int y,
@@ -49,8 +57,14 @@ Image fillFlood(Image src,
   return src;
 }
 
-/// Create a mask describing the 4-connected shape containing [x],[y] in the
-/// image [src].
+/// Returns a row-major byte mask of the region connected horizontally or
+/// vertically to ([x], [y]). Matching pixels get [fillValue] (0 to 255),
+/// others are zero. An out-of-bounds starting point yields an empty selection.
+/// Leaves [src] unchanged.
+///
+/// A [threshold] of zero requires an exact color match. A positive value
+/// allows similar colors in Lab space. [compareAlpha] includes opacity in the
+/// comparison.
 Uint8List maskFlood(Image src, int x, int y,
     {num threshold = 0.0, bool compareAlpha = false, int fillValue = 255}) {
   final ret = Uint8List(src.width * src.height);

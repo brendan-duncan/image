@@ -7,6 +7,11 @@ import '../util/math_util.dart';
 /// colors, a per-channel brightness. The offsets are specified in 8-bit
 /// terms and are scaled to the bit depth of the image, so the effect is
 /// consistent regardless of the image's format.
+///
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image colorOffset(Image src,
     {num red = 0,
     num green = 0,

@@ -20,6 +20,9 @@ Future<ExecuteResult> _getResult(Command? command) async {
       exception: exception);
 }
 
+/// Runs [command] in a new isolate on native platforms and locally on the web
+/// and returns the image, bytes and object results together. A null command
+/// gives an empty result. Execution errors propagate.
 Future<ExecuteResult> executeCommandAsync(Command? command) async {
   final result = await Isolate.run(() => _getResult(command));
   // Don't throw instances of classes that don't extend either 'Exception' or
@@ -35,22 +38,34 @@ Future<ExecuteResult> executeCommandAsync(Command? command) async {
   return result;
 }
 
+/// Runs [command] on the current isolate and returns the final image. Returns
+/// null if the command or requested output is absent. Execution errors
+/// propagate.
 Future<Image?> executeCommandImage(Command? command) async {
   await command?.execute();
   return command?.outputImage;
 }
 
+/// Runs [command] in a new isolate on native platforms and locally on the web
+/// and returns the final image. Returns null if the command or requested
+/// output is absent. Execution errors propagate.
 Future<Image?> executeCommandImageAsync(Command? command) =>
     Isolate.run(() async {
       await command?.execute();
       return command?.outputImage;
     });
 
+/// Runs [command] on the current isolate and returns the final encoded bytes.
+/// Returns null if the command or requested output is absent. Execution errors
+/// propagate.
 Future<Uint8List?> executeCommandBytes(Command? command) async {
   await command?.execute();
   return command?.outputBytes;
 }
 
+/// Runs [command] in a new isolate on native platforms and locally on the web
+/// and returns the final encoded bytes. Returns null if the command or
+/// requested output is absent. Execution errors propagate.
 Future<Uint8List?> executeCommandBytesAsync(Command? command) =>
     Isolate.run(() async {
       await command?.execute();

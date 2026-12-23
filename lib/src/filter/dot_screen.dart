@@ -5,7 +5,15 @@ import '../image/image.dart';
 import '../util/_without_palette.dart';
 import '../util/math_util.dart';
 
-/// Apply the dot screen filter to the image.
+/// Creates a monochrome dot pattern. [angle] rotates it in degrees around
+/// ([centerX], [centerY]). Higher [size] values make the pattern repeat more
+/// often.
+///
+/// [amount] blends the original (0) with the full effect (1). The
+/// [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image dotScreen(Image src,
     {num angle = 180,
     num size = 5.75,

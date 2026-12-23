@@ -24,6 +24,18 @@ enum PixelateMode {
 ///
 /// If [linearBlend] is true, the colors, taken as sRGB, are averaged and mixed
 /// as linear light, which is slower but keeps the blocks from darkening.
+///
+/// A block size of 1 or less leaves the input unchanged.
+///
+/// [amount] blends the original (0) with the full effect (1). The
+/// [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
+///
+/// ```dart
+/// final result = img.pixelate(image, size: 8);
+/// ```
 Image pixelate(Image src,
     {required int size,
     PixelateMode mode = PixelateMode.upperLeft,

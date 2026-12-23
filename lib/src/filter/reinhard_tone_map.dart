@@ -11,6 +11,11 @@ import '../util/math_util.dart';
 /// maps to a key of 0.18, then compressed by L * (1 + L / Lwhite^2) / (1 + L),
 /// where Lwhite is the largest scaled luminance, so the luminance of the
 /// result is in the 0-1 range.
+///
+/// Processes only the first frame of [hdr] and returns it in its original
+/// format.
+///
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
 Image reinhardTonemap(Image hdr,
     {Image? mask, Channel maskChannel = Channel.luminance}) {
   const yw = [0.212671, 0.715160, 0.072169];

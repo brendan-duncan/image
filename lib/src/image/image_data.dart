@@ -13,12 +13,14 @@ abstract class ImageData extends Iterable<Pixel> {
 
   ImageData(this.width, this.height, this.numChannels);
 
+  /// Creates independent pixel storage with the same layout. Set [noPixels] to
+  /// skip copying the sample values.
   ImageData clone({bool noPixels = false});
 
   /// The channel [Format] of the image.
   Format get format;
 
-  /// Whether th image has uint, int, or float data.
+  /// Whether the image has uint, int, or float data.
   FormatType get formatType;
 
   /// True if the image format is "high dynamic range." HDR formats include:
@@ -65,9 +67,10 @@ abstract class ImageData extends Iterable<Pixel> {
   /// The storage data of the image.
   Uint8List toUint8List() => buffer.asUint8List();
 
-  /// Similar to toUint8List, but will convert the channels of the image pixels
-  /// to the given [order]. If that happens, the returned bytes will be a copy
-  /// and not a direct view of the image data.
+  /// Returns the pixel bytes in the requested channel [order]. With no
+  /// reordering the bytes share storage with this image. Reordering normally
+  /// uses a copy. Set [inPlace] to allow changing the channel order in the
+  /// original storage.
   Uint8List getBytes({ChannelOrder? order, bool inPlace = false}) {
     if (order == null) {
       return toUint8List();

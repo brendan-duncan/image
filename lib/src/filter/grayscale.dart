@@ -7,7 +7,19 @@ import '../util/_without_palette.dart';
 import '../util/color_util.dart';
 import '../util/math_util.dart';
 
-/// Convert the image to grayscale.
+/// Removes color by blending RGB toward pixel luminance. This preserves the
+/// channel layout of an RGB or RGBA image. Use `convert(numChannels: 1)` for
+/// single-channel storage.
+///
+/// [amount] blends the original (0) with the full effect (1). The
+/// [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
+///
+/// ```dart
+/// final result = img.grayscale(image, amount: 0.5);
+/// ```
 Image grayscale(Image src,
     {num amount = 1, Image? mask, Channel maskChannel = Channel.luminance}) {
   if (src.hasPalette) {

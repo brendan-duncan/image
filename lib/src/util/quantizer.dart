@@ -13,8 +13,10 @@ abstract class Quantizer {
   /// Find the index of the closest color to [c] in the colorMap.
   Color getQuantizedColor(Color c);
 
+  /// Returns the palette index chosen for [c] by this quantizer.
   int getColorIndex(Color c);
 
+  /// Returns the palette index chosen for the 8-bit [r], [g] and [b] samples.
   int getColorIndexRgb(int r, int g, int b);
 
   /// Convert the [image] to a palette image.

@@ -15,14 +15,28 @@ import '../color/color_uint4.dart';
 import '../color/color_uint8.dart';
 import '../color/format.dart';
 
+/// Returns the 8-bit red component of [c] (bits 0 through 7) packed by
+/// [rgbaToUint32].
 int uint32ToRed(int c) => c & 0xff;
 
+/// Returns the 8-bit green component of [c] (bits 8 through 15) packed by
+/// [rgbaToUint32].
 int uint32ToGreen(int c) => (c >> 8) & 0xff;
 
+/// Returns the 8-bit blue component of [c] (bits 16 through 23) packed by
+/// [rgbaToUint32].
 int uint32ToBlue(int c) => (c >> 16) & 0xff;
 
+/// Returns the 8-bit alpha component of [c] (bits 24 through 31) packed by
+/// [rgbaToUint32].
 int uint32ToAlpha(int c) => (c >> 24) & 0xff;
 
+/// Packs [r], [g], [b] and [a] as `0xAABBGGRR`, clamping each to 0 through
+/// 255. Red occupies the least significant byte.
+///
+/// ```dart
+/// final red = img.rgbaToUint32(255, 0, 0, 255);
+/// ```
 int rgbaToUint32(int r, int g, int b, int a) =>
     r.clamp(0, 255) |
     (g.clamp(0, 255) << 8) |
@@ -84,6 +98,12 @@ Color _convertColor(Color c, Color c2, num a) {
   return c2;
 }
 
+/// Converts [c] to [format] and [numChannels], defaulting to the source
+/// layout. A one-channel output uses luminance. When expanding RGB to RGBA,
+/// [alpha] is in destination units and defaults to zero (transparent).
+///
+/// Returns a new color unless [to] is supplied. In that case its layout takes
+/// precedence and the same object is updated and returned.
 Color convertColor(Color c,
     {Color? to, Format? format, int? numChannels, num? alpha}) {
   final fromFormat = c.palette?.format ?? c.format;
@@ -173,9 +193,9 @@ double linearToSrgb(num c) {
   return c < 0 ? -s : s;
 }
 
-/// Convert an HSL color to RGB, where h is specified in normalized degrees
-/// \[0, 1\] (where 1 is 360-degrees); s and l are in the range \[0, 1\].
-/// Returns a list \[r, g, b\] with values in the range \[0, [maxValue]\].
+/// Writes three RGB integers into [rgb], scaled to [maxValue]. Supply [hue] in
+/// turns (one turn is 360 degrees), [saturation] and [lightness] from 0 to 1.
+/// Provide at least three writable entries.
 void hslToRgb(num hue, num saturation, num lightness, List<int> rgb,
     {num maxValue = 255}) {
   if (saturation == 0) {
@@ -219,7 +239,9 @@ void hslToRgb(num hue, num saturation, num lightness, List<int> rgb,
   rgb[2] = (b * maxValue).round();
 }
 
-/// Convert an RGB color to HSV.
+/// Writes hue in degrees, saturation from 0 to 1 and value into the first
+/// three entries of [hsv]. Value uses the input scale. Supply [r], [g] and [b]
+/// from 0 to 1 for use with [hsvToRgb].
 void rgbToHsv(num r, num g, num b, List<num> hsv) {
   final minCh = min(r, min(g, b));
   final maxCh = max(r, max(g, b));
@@ -252,9 +274,8 @@ void rgbToHsv(num r, num g, num b, List<num> hsv) {
   hsv[2] = v;
 }
 
-/// Convert an HSV color to RGB, where h is specified in normalized degrees
-/// \[0, 360\]; s and l are in the range \[0, 1\].
-/// Returns a list \[r, g, b\] with values in the range \[0, 1\].
+/// Writes normalized RGB into the first three entries of [rgb]. [h] is hue in
+/// degrees and wraps at 360. [s] and [v] are saturation and value from 0 to 1.
 void hsvToRgb(num h, num s, num v, List<num> rgb) {
   if (s == 0) {
     final g = v.clamp(0, 1);
@@ -347,7 +368,8 @@ List<num> rgbToHsl(num r, num g, num b) {
   return [h, s, l];
 }
 
-/// Convert a CIE-L*ab color to XYZ.
+/// Returns CIE XYZ coordinates for Lab lightness [l] and color axes [a] and
+/// [b]. Uses D65 reference white with Y at 100 and truncates to integers.
 List<int> labToXyz(num l, num a, num b) {
   num y = (l + 16.0) / 116.0;
   num x = y + (a / 500.0);
@@ -371,7 +393,8 @@ List<int> labToXyz(num l, num a, num b) {
   return [(x * 95.047).toInt(), (y * 100.0).toInt(), (z * 108.883).toInt()];
 }
 
-/// Convert an XYZ color to RGB.
+/// Converts CIE XYZ with reference white Y at 100 into a new list of red,
+/// green and blue sRGB values rounded and clamped to 0 through 255.
 List<int> xyzToRgb(num x, num y, num z) {
   x /= 100;
   y /= 100;
@@ -402,8 +425,8 @@ List<int> xyzToRgb(num x, num y, num z) {
   ];
 }
 
-/// Convert a CMYK color to RGB, where c, m, y, k values are in the range
-/// \[0, 255\]. Returns a list \[r, g, b\] with values in the range \[0, 255\].
+/// Converts cyan [c], magenta [m], yellow [y] and black [k] from 0 to 255.
+/// Writes the 8-bit RGB result into the first three entries of [rgb].
 void cmykToRgb(num c, num m, num y, num k, List<int> rgb) {
   c /= 255.0;
   m /= 255.0;
@@ -414,7 +437,8 @@ void cmykToRgb(num c, num m, num y, num k, List<int> rgb) {
   rgb[2] = (255.0 * (1.0 - y) * (1.0 - k)).round();
 }
 
-/// Convert a CIE-L*ab color to RGB.
+/// Converts CIE Lab coordinates [l], [a] and [b] to an RGB list using D65
+/// reference white and an 8-bit output scale.
 List<int> labToRgb(num l, num a, num b) {
   const refX = 95.047;
   const refY = 100.000;
@@ -483,7 +507,8 @@ List<int> labToRgb(num l, num a, num b) {
   ];
 }
 
-/// Convert a RGB color to XYZ.
+/// Returns CIE XYZ coordinates for 8-bit sRGB inputs [r], [g] and [b]. The D65
+/// reference white has Y equal to 100.
 List<num> rgbToXyz(num r, num g, num b) {
   r = r / 255.0;
   g = g / 255.0;
@@ -516,7 +541,8 @@ List<num> rgbToXyz(num r, num g, num b) {
   ];
 }
 
-/// Convert a XYZ color to CIE-L*ab.
+/// Returns Lab lightness and the two color axes for CIE XYZ coordinates
+/// relative to D65 white (95.047, 100, 108.883).
 List<num> xyzToLab(num x, num y, num z) {
   x = x / 95.047;
   y = y / 100.0;
@@ -541,7 +567,8 @@ List<num> xyzToLab(num x, num y, num z) {
   return [(116.0 * y) - 16, 500.0 * (x - y), 200.0 * (y - z)];
 }
 
-/// Convert a RGB color to CIE-L*ab.
+/// Converts 8-bit sRGB inputs [r], [g] and [b] to a list of CIE Lab
+/// coordinates using D65 reference white.
 List<num> rgbToLab(num r, num g, num b) {
   r = r / 255.0;
   g = g / 255.0;

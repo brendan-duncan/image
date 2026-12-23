@@ -86,6 +86,9 @@ class PvrEncoder extends Encoder {
     return output.getBytes();
   }
 
+  /// Returns raw RGB PVRTC blocks at four bits per pixel, without a PVR
+  /// header. A non-square [bitmap] or a side length that is not a power of two
+  /// throws [ImageException].
   Uint8List encodeRgb4bpp(Image bitmap) {
     if (bitmap.width != bitmap.height) {
       throw ImageException('PVRTC requires a square image.');
@@ -189,6 +192,9 @@ class PvrEncoder extends Encoder {
     return outputData;
   }
 
+  /// Returns raw RGBA PVRTC blocks at four bits per pixel, without a PVR
+  /// header. A non-square [bitmap] or a side length that is not a power of two
+  /// throws [ImageException].
   Uint8List encodeRgba4bpp(Image bitmap) {
     if (bitmap.width != bitmap.height) {
       throw ImageException('PVRTC requires a square image.');

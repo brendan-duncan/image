@@ -13,6 +13,14 @@ enum NoiseType { gaussian, uniform, saltAndPepper, poisson, rice }
 /// should be. [type] should be one of the following: [NoiseType.gaussian],
 /// [NoiseType.uniform], [NoiseType.saltAndPepper], [NoiseType.poisson],
 /// or [NoiseType.rice].
+///
+/// Supply a seeded [random] for repeatable results. A negative [sigma]
+/// specifies a percentage of the channel range.
+///
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image noise(Image image, num sigma,
     {NoiseType type = NoiseType.gaussian,
     Random? random,

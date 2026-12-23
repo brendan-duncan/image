@@ -13,6 +13,7 @@ dependencies:
   archive: ^4.5.0
 
 dev_dependencies:
+  analyzer: ^14.8.0
   build_runner: ^2.15.0
   build_test: ^3.5.15
   http: ^1.6.0

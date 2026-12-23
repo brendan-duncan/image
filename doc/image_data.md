@@ -481,8 +481,8 @@ final gray = image.convert(numChannels: 1);
 // distinct colors (it throws a RangeError otherwise); use quantize() for photos.
 // An RGBA image gets an RGBA palette, so alpha is kept.
 final indexed = image.convert(withPalette: true);
-// Only convert the first frame.
-final first = image.convert(numChannels: 4, noAnimation: true);
+// Extract a single frame even when the source is already RGBA.
+final first = image.clone(noAnimation: true).convert(numChannels: 4);
 ```
 
 Notes:
@@ -490,7 +490,9 @@ Notes:
 - Values are scaled between formats: 8-bit 255 becomes 1.0 in a float format and 65535 in `uint16`.
   Converting a float (HDR) image to `uint8` clamps values above 1.0; use [hdrToLdr](hdr.md) to tone map instead.
 - Converting to fewer channels uses the luminance for 1 channel and drops alpha where needed.
-- If the format and channels already match, `convert` returns a copy.
+- `noAnimation: true` stops conversion after the first frame. If the format, channels and palette setting
+  already match, the fast copy path keeps the other frames too. Use `clone(noAnimation: true)` first
+  when a single frame is required.
 
 You can convert a single color too:
 

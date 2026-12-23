@@ -48,6 +48,10 @@ enum TrimMode {
 ///
 /// [padding] keeps a border of that many pixels around the trimmed area,
 /// clamped to the bounds of the image.
+///
+/// [mode] defaults to transparency. [sides] selects the edges to examine. Only
+/// the first frame is inspected. The full bounds are returned when no content
+/// is found.
 List<int> findTrim(Image src,
     {TrimMode mode = TrimMode.transparent,
     Trim sides = Trim.all,
@@ -146,6 +150,10 @@ List<int> findTrim(Image src,
 /// [fuzzy] (0..1) trims colors close to the background color, which helps
 /// with compression artifacts. [padding] keeps a border of that many pixels
 /// around the trimmed result.
+///
+/// Returns a new image using the first frame to determine the bounds for
+/// every frame. The default background is the top-left color. Use
+/// [TrimMode.transparent] to remove transparent borders.
 Image trim(Image src,
     {TrimMode mode = TrimMode.topLeftColor,
     Trim sides = Trim.all,

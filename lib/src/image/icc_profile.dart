@@ -17,6 +17,7 @@ class IccProfile {
         compression = other.compression,
         data = other.data.sublist(0);
 
+  /// Copies the name, compression state and profile bytes into a new profile.
   IccProfile clone() => IccProfile.from(this);
 
   /// Returns the compressed data of the ICC Profile, compressing the stored

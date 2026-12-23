@@ -16,6 +16,9 @@ import '../util/image_exception.dart';
 /// [exponent] is the shape of the corners, from the superellipse
 /// |x|^n + |y|^n = 1. 2 is a circle, and the corners get squarer as it
 /// increases.
+///
+/// [antialias] smooths the boundary. A nonpositive [size] or [exponent] throws
+/// `ImageException`.
 Image copyCropSquircle(Image src,
     {int? size,
     int? centerX,

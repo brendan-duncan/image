@@ -25,6 +25,7 @@ enum IfdValueType {
 const ifdValueTypeSize = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8, 4];
 
 abstract class IfdValue {
+  /// Returns a copy of this tag value.
   IfdValue clone();
 
   IfdValueType get type;
@@ -35,17 +36,27 @@ abstract class IfdValue {
 
   String get typeString => type.name;
 
+  /// Reads the component at [index] as a boolean. The default for an
+  /// unsupported conversion is false.
   bool toBool([int index = 0]) => false;
 
+  /// Reads the component at [index] as an integer. The default for an
+  /// unsupported conversion is zero.
   int toInt([int index = 0]) => 0;
 
+  /// Reads the component at [index] as a double. The default for an
+  /// unsupported conversion is zero.
   double toDouble([int index = 0]) => 0.0;
 
+  /// Returns the bytes of this value, which may share storage with it. The
+  /// default for an unsupported conversion is an empty list.
   Uint8List toData() => Uint8List(0);
 
   @override
   String toString() => "";
 
+  /// Reads the component at [index] as a fraction. The default for an
+  /// unsupported conversion is zero over one.
   Rational toRational([int index = 0]) => Rational(0, 1);
 
   @override
@@ -58,16 +69,27 @@ abstract class IfdValue {
   @override
   int get hashCode => 0;
 
+  /// Appends the value payload to [out] using its byte order. The directory
+  /// stores the tag ID and type separately.
   void write(OutputBuffer out);
 
+  /// Writes [v] to the component at [index] if this type supports boolean
+  /// assignment.
   void setBool(bool v, [int index = 0]) {}
 
+  /// Writes [v] to the component at [index] if this type supports integer
+  /// assignment.
   void setInt(int v, [int index = 0]) {}
 
+  /// Writes [v] to the component at [index] if this type supports
+  /// floating-point assignment.
   void setDouble(double v, [int index = 0]) {}
 
+  /// Sets the fraction at [index] from [numerator] and [denomitator] if the
+  /// value type supports rational assignment.
   void setRational(int numerator, int denomitator, [int index = 0]) {}
 
+  /// Replaces the text with [v] if the value type supports strings.
   void setString(String v) {}
 }
 

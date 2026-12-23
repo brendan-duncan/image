@@ -302,6 +302,8 @@ class TiffImage {
   bool get _isPacked =>
       bitsPerSample == 1 || bitsPerSample == 2 || bitsPerSample == 4;
 
+  /// Decodes this page from [p] using its TIFF tags, including sample format,
+  /// bit depth and strip or tile layout.
   Image decode(InputBuffer p) {
     final isFloat = sampleFormat == TiffFormat.float;
     final isInt = sampleFormat == TiffFormat.int;
@@ -488,6 +490,7 @@ class TiffImage {
     return out.takeBytes();
   }
 
+  /// Whether this page contains the numeric TIFF [tag].
   bool hasTag(int tag) => tags.containsKey(tag);
 
   void _decodeTile(InputBuffer p, Image image, int tileX, int tileY) {

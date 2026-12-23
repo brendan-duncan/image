@@ -15,10 +15,13 @@ enum ExpandCanvasPosition {
   bottomRight,
 }
 
-/// Returns a copy of the [src] image, where the original image has been placed
-/// on a new canvas of specified size at a specified location, and the rest of
-/// the canvas is filled with the specified color or transparent if
-/// no color is provided.
+/// Places the image on a larger canvas at [position]. Set both [newWidth] and
+/// [newHeight] or supply [padding] in pixels per side. [backgroundColor] fills
+/// the canvas before drawing.
+///
+/// Returns a new canvas unless [toImage] supplies a matching destination,
+/// which is modified and returned. Invalid sizing options, shrinking or a
+/// mismatched destination throw [ArgumentError].
 Image copyExpandCanvas(Image src,
     {int? newWidth,
     int? newHeight,

@@ -4,7 +4,18 @@ import '../util/_without_palette.dart';
 import '../util/math_util.dart';
 import '_frame_copy.dart';
 
-/// Apply chromatic aberration filter to the image.
+/// Creates red and blue fringes along edges. Each pixel takes red from [shift]
+/// pixels to its right and blue from the same distance to its left. Negative
+/// values reverse the effect. Green and alpha stay unchanged.
+///
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
+///
+/// ```dart
+/// final result = img.chromaticAberration(image, shift: 3);
+/// ```
 Image chromaticAberration(Image src,
     {int shift = 5, Image? mask, Channel maskChannel = Channel.luminance}) {
   if (src.hasPalette) {

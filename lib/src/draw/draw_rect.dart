@@ -7,11 +7,12 @@ import '_draw_antialias_circle.dart';
 import 'blend_mode.dart';
 import 'draw_line.dart';
 
-/// Draw a rectangle in the image [dst] with the [color].
+/// Outlines a rectangle between ([x1], [y1]) and ([x2], [y2]) in [color].
+/// [thickness] and the corner [radius] are in pixels.
 ///
-/// If [linearBlend] is true, partly transparent and antialiased pixels are
-/// blended as linear light, the colors taken as sRGB, which is slower but
-/// keeps thin and soft edges from looking too dark.
+/// [blend] selects how colors combine. [linearBlend] blends sRGB in linear
+/// light. The [maskChannel] of [mask] controls local strength when blending.
+/// Modifies and returns [dst].
 Image drawRect(Image dst,
     {required int x1,
     required int y1,

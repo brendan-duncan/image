@@ -22,10 +22,9 @@ class SeparableKernel {
     coefficients[index] = c;
   }
 
-  /// Apply the kernel to the [src] image, storing the results in [dst],
-  /// for a single dimension. If [horizontal is true, the filter will be
-  /// applied to the horizontal axis, otherwise it will be applied to the
-  /// vertical axis.
+  /// Filters [src] into [dst] in one dimension. Set [horizontal] to false to
+  /// process columns instead of rows. The [maskChannel] of [mask] blends the
+  /// result with existing destination pixels.
   void apply(Image src, Image dst,
       {bool horizontal = true,
       Image? mask,

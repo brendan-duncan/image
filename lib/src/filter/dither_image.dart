@@ -174,6 +174,9 @@ const _bayerMatrices = <DitherKernel, List<List<double>>>{
 ///
 /// [strength] scales the dither offset and is only used for the Bayer
 /// kernels; it is ignored by the error-diffusion kernels.
+///
+/// The legacy [serpentine] flag overrides [scanOrder] when true. Returns a new
+/// indexed image for the first frame.
 Image ditherImage(
   Image image, {
   Quantizer? quantizer,
@@ -389,6 +392,8 @@ Image ditherImage(
 ///
 /// [strength] scales the dither offset (defaults to 1.0 for the classic
 /// full-range Bayer look; smaller values give subtler banding reduction).
+///
+/// Returns a new indexed image for the first frame.
 Image ditherImageBayer(
   Image image, [
   Quantizer? quantizer,

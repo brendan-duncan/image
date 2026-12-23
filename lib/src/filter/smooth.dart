@@ -3,14 +3,16 @@ import '../image/image.dart';
 import '../util/_linear_rgb.dart';
 import 'convolution.dart';
 
-/// Apply a smoothing convolution filter to the [src] image.
+/// Averages each pixel with its eight neighbors. [weight] gives the center
+/// pixel its relative influence. Use 1 for an even average or a larger value
+/// to retain more detail. Avoid -8, which makes the divisor zero.
 ///
-/// [weight] is the weight of the current pixel being filtered. If it's greater
-/// than 1.0, it will make the image sharper.
+/// Enable [linearBlend] to average sRGB colors in linear light.
 ///
-/// If [linearBlend] is true, the colors, taken as sRGB, are averaged as linear
-/// light, which is slower but keeps bright details from fading into darker
-/// surroundings.
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image smooth(Image src,
     {required num weight,
     bool linearBlend = false,

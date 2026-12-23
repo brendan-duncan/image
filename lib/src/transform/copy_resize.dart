@@ -68,11 +68,15 @@ Image _resizeMixedFrames(Image src,
   return firstFrame!;
 }
 
-/// Returns a resized copy of the [src] Image.
-/// If [height] isn't specified, then it will be determined by the aspect
-/// ratio of [src] and [width].
-/// If [width] isn't specified, then it will be determined by the aspect ratio
-/// of [src] and [height].
+/// Returns a resized copy of [src].
+///
+/// Supply one positive dimension to keep the aspect ratio or both to stretch.
+/// Set [maintainAspect] to fit inside both dimensions, centering the result
+/// and padding with [backgroundColor]. Omitting both dimensions throws
+/// [ImageException].
+///
+/// EXIF orientation is applied before sizing. [interpolation] defaults to
+/// nearest, which is always used for palette images.
 ///
 /// If [linearBlend] is true, the colors, taken as sRGB, are blended as linear
 /// light, which is slower but keeps fine bright details, such as text or
@@ -90,6 +94,10 @@ Image _resizeMixedFrames(Image src,
 /// [proportionalResize] is true, [width] and [height] are the size of the
 /// largest frame, and the other frames are scaled by the same amount.
 /// Otherwise every frame is resized to the same size.
+///
+/// ```dart
+/// final thumb = img.copyResize(image, width: 120);
+/// ```
 Image copyResize(Image src,
     {int? width,
     int? height,

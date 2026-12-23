@@ -6,6 +6,7 @@ class Rational {
 
   Rational(this.numerator, this.denominator);
 
+  /// Divides both terms in place by their greatest common divisor if nonzero.
   void simplify() {
     final d = numerator.gcd(denominator);
     if (d != 0) {
@@ -14,8 +15,11 @@ class Rational {
     }
   }
 
+  /// Divides the terms and truncates toward zero. Returns zero for a zero
+  /// denominator.
   int toInt() => denominator == 0 ? 0 : numerator ~/ denominator;
 
+  /// Returns the quotient as a double or 0.0 for a zero denominator.
   double toDouble() => denominator == 0 ? 0.0 : numerator / denominator;
 
   @override

@@ -10,6 +10,9 @@ import '../util/_without_palette.dart';
 /// will swap the red and green channels of the image.
 /// remapColors(src, alpha: Channel.luminance)
 /// will set the alpha channel to the luminance (grayscale) of the image.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image remapColors(Image src,
     {Channel red = Channel.red,
     Channel green = Channel.green,

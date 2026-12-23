@@ -14,9 +14,8 @@ enum FlipDirection {
   both
 }
 
-/// Flips the [src] image using the given [direction], which can be one of:
-/// [FlipDirection.horizontal], [FlipDirection.vertical],
-/// or [FlipDirection.both].
+/// Mirrors every frame in place along [direction]. Use `copyFlip` to preserve
+/// the source. Returns [src].
 Image flip(Image src, {required FlipDirection direction}) {
   switch (direction) {
     case FlipDirection.horizontal:
@@ -33,7 +32,7 @@ Image flip(Image src, {required FlipDirection direction}) {
   return src;
 }
 
-/// Flip the [src] image vertically.
+/// Mirrors all frames top to bottom. Modifies and returns [src].
 Image flipVertical(Image src) {
   final numFrames = src.numFrames;
   for (var i = 0; i < numFrames; ++i) {
@@ -93,7 +92,7 @@ Image flipVertical(Image src) {
   return src;
 }
 
-/// Flip the src image horizontally.
+/// Mirrors all frames left to right. Modifies and returns [src].
 Image flipHorizontal(Image src) {
   final numFrames = src.numFrames;
   for (var i = 0; i < numFrames; ++i) {
@@ -147,7 +146,8 @@ Image flipHorizontal(Image src) {
   return src;
 }
 
-/// Flip the src image horizontally and vertically.
+/// Mirrors all frames along both axes, equivalent to a 180-degree rotation.
+/// Modifies and returns [src].
 Image flipHorizontalVertical(Image src) {
   final numFrames = src.numFrames;
   for (var i = 0; i < numFrames; ++i) {

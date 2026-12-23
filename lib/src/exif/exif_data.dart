@@ -24,8 +24,12 @@ class ExifData extends IfdContainer {
     read(input);
   }
 
+  /// Copies all directories, nested tags and the embedded thumbnail into a new
+  /// [ExifData] object.
   ExifData clone() => ExifData.from(this);
 
+  /// Checks top-level directories for the numeric [tag]. Check [gpsIfd] or
+  /// [exifIfd] directly for tags in those subdirectories.
   bool hasTag(int tag) {
     for (final directory in directories.values) {
       if (directory.containsKey(tag)) {
@@ -45,6 +49,8 @@ class ExifData extends IfdContainer {
 
   IfdDirectory get interopIfd => this['ifd0'].sub['interop'];
 
+  /// Returns the first value of [tag] in the top-level directories, or null.
+  /// Use `exifIfd[tag]` or `gpsIfd[tag]` for nested tags.
   IfdValue? getTag(int tag) {
     for (final directory in directories.values) {
       if (directory.containsKey(tag)) {
@@ -54,6 +60,8 @@ class ExifData extends IfdContainer {
     return null;
   }
 
+  /// Looks up the standard image tag name for [tag]. Returns `<unknown>` for
+  /// an unrecognized ID, regardless of the tags stored in this image.
   String getTagName(int tag) {
     if (!exifImageTags.containsKey(tag)) {
       return '<unknown>';
@@ -91,8 +99,13 @@ class ExifData extends IfdContainer {
     return s.toString();
   }
 
+  /// Returns the TIFF header size plus the size of the primary directory and
+  /// its subdirectories, in bytes. Other directories and thumbnail bytes are
+  /// excluded.
   int getDataSize() => 8 + (directories['ifd0']?.getDataSize() ?? 0);
 
+  /// Appends a big-endian TIFF header, directories and available thumbnail to
+  /// [out]. Updates thumbnail offset and length tags to match the payload.
   void write(OutputBuffer out) {
     final saveEndian = out.bigEndian;
 
@@ -299,6 +312,10 @@ class ExifData extends IfdContainer {
   static const _maxValueBytes = 16 * 1024 * 1024;
   int _valueBytes = 0;
 
+  /// Parses directories and thumbnail data starting at the TIFF header in
+  /// [block]. Advances the input and may skip malformed entries. Inspect the
+  /// resulting directories for the tags you need. The current implementation
+  /// returns false even after reading valid tags.
   bool read(InputBuffer block) {
     final saveEndian = block.bigEndian;
     block.bigEndian = true;

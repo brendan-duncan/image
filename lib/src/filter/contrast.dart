@@ -14,12 +14,14 @@ late Uint8List _contrast;
 
 enum ContrastMode { proportional, scurve }
 
-/// Set the [contrast] level for the image [src].
+/// Changes the separation of dark and light tones. [contrast] of 100 keeps the
+/// original, 80 softens it and 120 increases contrast. [mode] selects
+/// proportional scaling or an S-shaped curve.
 ///
-/// [contrast] values below 100 will decrease the contrast of the image,
-/// and values above 100 will increase the contrast. A contrast of 100
-/// will have no affect.
-
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image contrast(Image src,
     {required num contrast,
     Image? mask,

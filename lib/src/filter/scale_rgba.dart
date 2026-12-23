@@ -4,6 +4,19 @@ import '../image/image.dart';
 import '../util/_without_palette.dart';
 import '../util/math_util.dart';
 
+/// Multiplies red, green, blue and alpha by the matching normalized channels
+/// of [scale]. For example, `ColorRgba8(255, 255, 255, 128)` halves opacity on
+/// an RGBA image.
+///
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
+///
+/// ```dart
+/// final result = img.scaleRgba(
+///     image, scale: img.ColorRgba8(255, 128, 128, 255));
+/// ```
 Image scaleRgba(Image src,
     {required Color scale,
     Image? mask,

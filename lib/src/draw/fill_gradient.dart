@@ -18,7 +18,9 @@ import '../util/math_util.dart';
 /// The pixels are replaced, including their alpha, unless a [mask] is given to
 /// mix them with the gradient. A gradient is itself useful as a mask.
 ///
-/// Throws an [ImageException] if the [image] has a palette.
+/// Use [maskChannel] to choose the strength channel. Returns the modified
+/// [image]. Empty colors, mismatched lengths or descending stops throw
+/// [ArgumentError]. Palette images throw [ImageException].
 Image fillLinearGradient(Image image,
     {required num x1,
     required num y1,
@@ -52,7 +54,9 @@ Image fillLinearGradient(Image image,
 /// The pixels are replaced, including their alpha, unless a [mask] is given to
 /// mix them with the gradient. A gradient is itself useful as a mask.
 ///
-/// Throws an [ImageException] if the [image] has a palette.
+/// Use [maskChannel] to choose the strength channel. Returns the modified
+/// [image]. Empty colors, mismatched lengths or descending stops throw
+/// [ArgumentError]. Palette images throw [ImageException].
 Image fillRadialGradient(Image image,
         {required num x,
         required num y,

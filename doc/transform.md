@@ -19,8 +19,9 @@ Future<void> main() async {
 
 ## Copy or in place?
 
-Functions whose names start with `copy` leave the source image untouched and return a new image.
-The others modify the image you pass in.
+Functions whose names start with `copy` leave the source image untouched. They create a new image
+unless you supply a destination with `toImage`. Always keep the result of `resize`, which can
+either reuse the input or allocate a new image.
 
 | Function | Result |
 |---|---|
@@ -174,9 +175,11 @@ pixels are computed from the source pixels.
 When shrinking, `copyResize`, `resize` and `copyResizeCropSquare` widen the `linear`, `cubic` and
 `lanczos` filters to match, as Pillow does, so fine details such as thin lines aren't skipped.
 
-Images with a palette can't be blended, so they always use `nearest`, except in `copyRectify`,
-which converts them to non-palette images first. Elsewhere, convert them first
-(`image.convert(numChannels: 4)`) if you want smooth results.
+Resizing and rotating palette images normally use `nearest` because blending palette indices
+would give unrelated colors. For smooth results, expand the colors first with
+`image.convert(format: img.Format.uint8, numChannels: 4)`. Two operations do this automatically
+using the palette's own format and channels. `copyRectify` expands the palette for interpolation
+other than `nearest`, and `copyResizeCropSquare` expands it for rounded corners.
 
 Where the pixels being blended have different alpha, every interpolation but `nearest` weights
 each pixel's color by its alpha, so the color of fully transparent pixels doesn't bleed into the

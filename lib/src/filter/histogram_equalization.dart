@@ -14,7 +14,7 @@ enum HistogramEqualizeMode { grayscale, color }
 ///
 /// The output dynamic range can be specified by setting [outputRangeMin] or
 /// [outputRangeMax]. By default, the output range is set to
-/// [0..maxChannelValue]. Out-of-bound inputs will be clamped.
+/// zero through `maxChannelValue`. Out-of-range bounds are clamped.
 ///
 /// The [mode] argument specifies whether the transformation operates in
 /// `grayscale` or `color` mode. In `grayscale` mode, the histogram is spread
@@ -27,6 +27,11 @@ enum HistogramEqualizeMode { grayscale, color }
 /// [Format.uint8] internally. If you need higher precision than 256 intensity
 /// levels, convert your input image to a higher-precision format (e.g.
 /// [Format.uint16] or [Format.uint32]) before calling this function.
+///
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Processes each frame in place when possible. Keep the returned image
+/// because palette, float and grayscale inputs can require conversion.
 Image histogramEqualization(Image src,
     {HistogramEqualizeMode mode = HistogramEqualizeMode.grayscale,
     num? outputRangeMin,
@@ -114,7 +119,7 @@ Image histogramEqualization(Image src,
 ///
 /// The output dynamic range can be specified by setting [outputRangeMin] or
 /// [outputRangeMax]. By default, the output range is set to
-/// [0..maxChannelValue]. Out-of-bound inputs will be clamped.
+/// zero through `maxChannelValue`. Out-of-range bounds are clamped.
 ///
 /// The [mode] argument specifies whether the transformation operates in
 /// `grayscale` or `color` mode. In `grayscale` mode, the histogram is spread
@@ -127,6 +132,11 @@ Image histogramEqualization(Image src,
 /// [Format.uint8] internally. If you need higher precision than 256 intensity
 /// levels, convert your input image to a higher-precision format (e.g.
 /// [Format.uint16] or [Format.uint32]) before calling this function.
+///
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Processes each frame in place when possible. Keep the returned image
+/// because palette, float and grayscale inputs can require conversion.
 Image histogramStretch(Image src,
     {HistogramEqualizeMode mode = HistogramEqualizeMode.grayscale,
     num? outputRangeMin,

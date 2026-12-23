@@ -31,14 +31,14 @@ if (anim != null && anim.hasAnimation) {
 }
 ```
 
-Frames are always stored as complete images: each frame is the full size of the animation's canvas, with
-every pixel of the picture shown at that point. There are no partial frames, blend modes or disposal
-methods on a decoded `Image`; the decoders apply them while decoding (see
-[Compositing and disposal](#compositing-and-disposal)).
+When you decode a whole animation, each frame contains the complete picture at that point, at the
+full size of the canvas. The decoder applies the [blend and disposal rules](#compositing-and-disposal).
+If you [decode just one frame](#decoding-one-frame-at-a-time), you may get a smaller rectangle.
 
 `frameType` is set to `FrameType.page` by the TIFF decoder. The GIF, PNG and WebP decoders leave
 it at the default, `FrameType.sequence`, so don't rely on it to tell whether a decoded image is an
-animation; use `hasAnimation`. The encoders don't look at `frameType`.
+animation. Use `hasAnimation` to check the frame count. For a `FrameType.sequence` with different
+frame sizes, the PNG encoder writes the largest image by default.
 
 ## Decoding animations
 
@@ -75,7 +75,9 @@ animation takes about 400 MB. If you need only some frames, decode them individu
 
 ### Decoding one frame at a time
 
-To decode a single frame, pass `frame` to any decode function. Only that frame is decoded:
+Pass a zero-based `frame` to `decodeImage`, `decodeGif`, `decodePng` or `decodeWebP` to read one
+frame. For files, `decodeImageFile(path, frame: 0)` also works for APNG. The format-specific
+`decodePngFile` always reads the whole animation.
 
 ```dart
 // The first frame only, for example for a thumbnail or a preview.
@@ -138,8 +140,9 @@ then draw into.
 
 ## Encoding animations
 
-The GIF, PNG and WebP encoders write every frame of an image with more than one frame. Pass
-`singleFrame: true` to write only the first.
+The GIF, PNG and WebP encoders write every frame of a same-size animation. Pass `singleFrame: true`
+to write only the first. This also applies when [exporting individual frames](tutorial.md#save-the-frames-of-a-gif-animation-as-png-files),
+because `frames[0]` owns the entire animation.
 
 ```dart
 final anim = makeAnimation();
@@ -151,7 +154,7 @@ await img.encodeImageFile('anim.gif', anim);
 
 | Format | Frame durations | Loop count | Notes |
 |---|---|---|---|
-| GIF | Stored in 1/100 s, so rounded down to a multiple of 10 ms. | `loopCount` | Each frame is quantized to its own 256-color palette. |
+| GIF | Stored in 1/100 s, so rounded down to a multiple of 10 ms. | `loopCount` | Each frame keeps its palette or is quantized to at most 256 colors. |
 | PNG (APNG) | Milliseconds. | `loopCount` | Palette animations are given one palette shared by all frames. |
 | WebP | Milliseconds. | `loopCount` | Every frame must fit within the first frame's size. |
 
@@ -198,9 +201,9 @@ if (anim != null) {
   // Resize the animation to 128 pixels wide, keeping the aspect ratio.
   final resized = img.copyResize(anim, width: 128);
   // Smooth every frame of the resized animation.
-  img.smooth(resized, weight: 0.8);
+  final smoothed = img.smooth(resized, weight: 0.8);
   // Save it as an animated GIF.
-  await img.encodeGifFile('resized_animated.gif', resized);
+  await img.encodeGifFile('resized_animated.gif', smoothed);
 }
 ```
 

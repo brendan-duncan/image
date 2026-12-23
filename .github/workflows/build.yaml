@@ -25,5 +25,10 @@ jobs:
       - name: Analyze project source
         run: dart analyze --fatal-infos
 
+      - name: Check API documentation and run examples
+        run: |
+          dart doc --dry-run
+          dart run tool/check_docs.dart
+
       - name: Run tests
         run: dart test

@@ -67,9 +67,9 @@ Always use the returned image. A few filters can return a different object:
 - [quantize](#quantize), [ditherImage](#ditherimage) and [ditherImageBayer](#ditherimagebayer) return
   a new palette image.
 
-Filters process every frame of an [animated image](animation.md), except the functions that create
-a new image (`hdrToLdr`, `dropShadow`, `quantize`, `ditherImage`) and `reinhardTonemap`, which work on
-the first frame.
+Most filters process every frame of an [animated image](animation.md). The exceptions are
+`hdrToLdr`, `dropShadow`, `quantize`, `ditherImage`, `ditherImageBayer` and `reinhardTonemap`,
+which work on the first frame.
 
 ### Masks
 
@@ -353,8 +353,8 @@ Image luminanceThreshold(Image src, {num threshold = 0.5, bool outputColor = fal
 ![luminanceThreshold](images/filter/luminanceThreshold.png)
 
 Makes pixels whose normalized luminance is below `threshold` (0 to 1) black. With `outputColor`
-false, the other pixels become white, giving a black and white image; with `outputColor` true, they
-keep their color.
+false, the other pixels become white. With `outputColor` true, only pixels strictly above the threshold
+keep their color. Pixels at or below it become black.
 
 ```dart
 img.luminanceThreshold(image, threshold: 0.4);

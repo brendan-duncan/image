@@ -8,14 +8,14 @@ import '../util/_without_palette.dart';
 import '../util/image_exception.dart';
 import '_resize_filtered.dart';
 
-/// Returns a resized and square cropped copy of the [src] image of [size] size.
-/// Every frame is cropped to the same size, even if their sizes are different,
-/// such as those of an icon.
+/// Scales and center-crops each frame to [size] pixels per side. [radius]
+/// rounds the corners and [antialias] smooths their edges. Rounded corners
+/// expand palette images to their colors. Otherwise a palette image uses
+/// nearest-neighbor sampling.
 ///
-/// If [linearBlend] is true, the colors, taken as sRGB, are blended as linear
-/// light, which is slower but keeps fine bright details, such as text or
-/// highlights, from darkening as the image shrinks. It has no effect with
-/// [Interpolation.nearest].
+/// A nonpositive size throws [ImageException]. [interpolation] controls
+/// sampling, with average treated as linear. [linearBlend] mixes sRGB colors
+/// in linear light when interpolating.
 Image copyResizeCropSquare(Image src,
     {required int size,
     Interpolation interpolation = Interpolation.nearest,

@@ -18,8 +18,12 @@ class Float16 {
 
   Float16.fromBits(int bits) : _h = bits;
 
+  /// Interprets [bits] as an unsigned 16-bit half-precision bit pattern and
+  /// returns its numeric value.
   static double float16ToDouble(int bits) => _toFloatFloat32[bits];
 
+  /// Encodes [n] as half-precision bits. Values may lose precision or overflow
+  /// to infinity.
   static int doubleToFloat16(num n) {
     final f = n.toDouble();
     final xI = float32ToUint32(f);
@@ -61,6 +65,7 @@ class Float16 {
     return _convert(xI);
   }
 
+  /// Returns the numeric value represented by the stored half-precision bits.
   double toDouble() => _toFloatFloat32[_h];
 
   /// Unary minus
@@ -190,8 +195,11 @@ class Float16 {
   /// Returns a NAN with the bit pattern 0111110111111111.
   static Float16 sNan() => Float16.fromBits(0x7dff);
 
+  /// Returns the raw 16-bit representation of this value.
   int? bits() => _h;
 
+  /// Replaces the raw representation without conversion. Supply an unsigned
+  /// 16-bit pattern.
   void setBits(int bits) {
     _h = bits;
   }

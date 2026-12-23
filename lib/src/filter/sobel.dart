@@ -6,7 +6,14 @@ import '../color/format.dart';
 import '../image/image.dart';
 import '../util/_without_palette.dart';
 
-/// Apply Sobel edge detection filtering to the [src] Image.
+/// Detects edges by measuring horizontal and vertical changes in brightness.
+/// Strong edges appear bright against a dark background.
+///
+/// [amount] blends the original (0) with the full effect (1). The
+/// [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image sobel(Image src,
     {num amount = 1, Image? mask, Channel maskChannel = Channel.luminance}) {
   if (amount == 0.0) {

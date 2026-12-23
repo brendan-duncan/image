@@ -24,6 +24,13 @@ import '_frame_copy.dart';
 /// If [linearBlend] is true, the colors, taken as sRGB, are interpolated as
 /// linear light, which is slower but keeps fine bright details from
 /// darkening. It has no effect with [Interpolation.nearest].
+///
+/// [interpolation] selects how to sample between pixels.
+///
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image barrelDistortion(Image src,
     {num k1 = 0.2,
     num k2 = 0,

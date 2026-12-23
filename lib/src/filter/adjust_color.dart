@@ -18,7 +18,7 @@ import '_rgb_lut.dart';
 ///
 /// [mids] defines the mid level of the image, as a color.
 ///
-/// [contrast] increases (> 1) / decreases (< 1) the contrast of the image by
+/// [contrast] is clamped to 0 through 2. It adjusts contrast by
 /// pushing colors away/toward neutral gray, where at 0.0 the image is entirely
 /// neutral gray (0 contrast), 1.0, the image is not adjusted and > 1.0 the
 /// image increases contrast.
@@ -31,15 +31,15 @@ import '_rgb_lut.dart';
 /// is black, 1.0 unmodified, and > 1.0 the image becomes brighter.
 ///
 /// [gamma] is an exponential scalar of the image colors. At < 1.0 the image
-/// becomes brighter, and > 1.0 the image becomes darker. A [gamma] of 1/2.2
-/// will convert the image colors to linear color space.
+/// becomes brighter, and > 1.0 the image becomes darker. For sRGB input,
+/// 2.2 approximates conversion to linear light and 1/2.2 reverses it.
 ///
-/// [exposure] is an exponential scalar of the image as rgb/// pow(2, exposure).
+/// [exposure] multiplies RGB by `pow(2, exposure)`. Negative values become 0.
 /// At 0, the image is unmodified; as the exposure increases, the image
 /// brightens.
 ///
 /// [hue] shifts the hue component of the image colors in degrees. A [hue] of
-/// 0 will have no affect, and a [hue] of 45 will shift the hue of all colors
+/// 0 will have no effect, and a [hue] of 45 will shift the hue of all colors
 /// by 45 degrees.
 ///
 /// [temperature] and [tint] adjust the white balance, before the other
@@ -48,9 +48,17 @@ import '_rgb_lut.dart';
 /// magenta. At 0 the image is unmodified. They have no effect on images with
 /// fewer than 3 channels.
 ///
-/// [amount] controls how much affect this filter has on the [src] image, where
+/// [amount] controls how much effect this filter has on the [src] image, where
 /// 0.0 has no effect and 1.0 has full effect.
 ///
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
+///
+/// ```dart
+/// final result = img.adjustColor(image, contrast: 1.2, saturation: 0.8);
+/// ```
 Image adjustColor(Image src,
     {Color? blacks,
     Color? whites,

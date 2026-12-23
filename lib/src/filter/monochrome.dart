@@ -4,7 +4,14 @@ import '../image/image.dart';
 import '../util/_without_palette.dart';
 import '../util/math_util.dart';
 
-/// [amount] controls the strength of the effect, in the range \[0, 1\].
+/// Tints the midtones with [color] while preserving black and white. The
+/// default tint is olive green.
+///
+/// [amount] blends the original (0) with the full effect (1). The
+/// [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image monochrome(Image src,
     {Color? color,
     num amount = 1,

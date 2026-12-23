@@ -3,11 +3,9 @@ import 'dart:math';
 import '../image/image.dart';
 import '../util/_without_palette.dart';
 
-/// Generate a normal map from a heightfield bump image.
-///
-/// The red channel of the [src] image is used as an input, 0 represents a low
-/// height and 1 a high value. The optional [strength] parameter allows to set
-/// the strength of the normal image.
+/// Creates a new normal map from the red channel of every frame. Brighter red
+/// means greater height. Increase [strength] to exaggerate slopes. The
+/// original remains unchanged.
 Image bumpToNormal(Image src, {num strength = 2.0}) {
   Image dest;
   if (src.hasPalette) {

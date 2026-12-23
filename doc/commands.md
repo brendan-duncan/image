@@ -55,13 +55,15 @@ Use **commands** when:
 
 Use **direct functions** when:
 
-- You need an option or function that has no command, such as `decodeJpg(scale:)`, `resize`, `findTrim`,
-  `histogramEqualization`, `solarize`, or the `chroma` option of `encodeJpg`.
+- You need an option or function that has no command, such as reduced-scale decoding directly from a JPEG file,
+  `resize`, `findTrim`, `histogramEqualization`, `solarize`, or the `chroma` option of `encodeJpg`.
 - You are already on a background isolate (for example inside `Isolate.run`), or the work is small.
 - You want to inspect intermediate results or branch on them.
 
-Both approaches produce the same images. To run direct calls in the background, wrap them in `Isolate.run`; see
-[Performance](performance.md#run-heavy-work-off-the-main-isolate).
+For a small JPEG preview, `Command.decodeJpg(bytes, scale: 4)` can decode at quarter size.
+`Command.decodeJpgFile(path)` always uses full size. Use the direct `decodeJpgFile(path, scale: 4)`
+to combine file access and scaled decoding in one call. To run direct calls in the background,
+see [Performance](performance.md#run-heavy-work-off-the-main-isolate).
 
 ## Building a command
 
@@ -296,7 +298,7 @@ The `copyRectify` command has no `toImage`.
 | `decodeWebP(data)`, `decodeWebPFile(path)`, `encodeWebP()`, `encodeWebPFile(path)` | WebP. The encode commands use the lossless defaults of `encodeWebP`. |
 
 The format commands use the default options of the functions in [Image Formats](formats.md). For options the
-commands don't have (JPEG `chroma`, `scale` and `maxPixels` for `decodeJpgFile`, PNG `cicpData`, GIF `repeat`, WebP lossy
+commands don't have (JPEG `chroma`, `scale` and `maxPixels` for `decodeJpgFile`, PNG `cicpData`, WebP lossy
 encoding, `singleFrame`, single-frame decoding with `frame:`), call the functions directly or from a `filter` step.
 
 ### Drawing commands

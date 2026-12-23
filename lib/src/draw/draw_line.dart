@@ -8,14 +8,12 @@ import 'blend_mode.dart';
 import 'draw_pixel.dart';
 import 'fill_circle.dart';
 
-/// Draw a line into [image].
+/// Draws a line in [color] from ([x1], [y1]) to ([x2], [y2]). [thickness] is
+/// in pixels. Enable [antialias] for smoother edges.
 ///
-/// If [antialias] is true then the line is drawn with smooth edges.
-/// [thickness] determines how thick the line should be drawn, in pixels.
-///
-/// If [linearBlend] is true, partly transparent and antialiased pixels are
-/// blended as linear light, the colors taken as sRGB, which is slower but
-/// keeps thin and soft edges from looking too dark.
+/// [blend] selects how colors combine. [linearBlend] blends sRGB in linear
+/// light. The [maskChannel] of [mask] controls local strength when blending.
+/// Modifies and returns [image].
 Image drawLine(Image image,
     {required int x1,
     required int y1,

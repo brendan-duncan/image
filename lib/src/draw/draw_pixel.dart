@@ -7,14 +7,14 @@ import '../util/color_util.dart';
 import '../util/math_util.dart';
 import 'blend_mode.dart';
 
-/// Draw a single pixel into the image, applying alpha and opacity blending.
-/// If [filter] is provided, the color c will be scaled by the [filter]
-/// color. If [alpha] is provided, it will be used in place of the
-/// color alpha, as a normalized color value \[0, 1\].
+/// Draws at ([x], [y]). [filter] multiplies the color channels and [alpha]
+/// overrides opacity on a scale of 0 to 1. Out-of-bounds coordinates are
+/// ignored. Direct writes and palette images replace the pixel with [c] and
+/// bypass blending and the mask.
 ///
-/// If [linearBlend] is true, partly transparent pixels are blended as linear
-/// light, the colors taken as sRGB, which is slower but keeps thin and soft
-/// edges from looking too dark.
+/// [blend] selects how colors combine. [linearBlend] blends sRGB in linear
+/// light. The [maskChannel] of [mask] controls local strength when blending.
+/// Modifies and returns [image].
 Image drawPixel(Image image, int x, int y, Color c,
     {Color? filter,
     num? alpha,

@@ -8,7 +8,13 @@ import '../util/_without_palette.dart';
 import '../util/math_util.dart';
 import '_frame_copy.dart';
 
-/// Apply the edge glow filter to the [src] Image.
+/// Adds a bright halo to edges where neighboring pixels differ in brightness.
+///
+/// [amount] blends the original (0) with the full effect (1). The
+/// [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image edgeGlow(Image src,
     {num amount = 1, Image? mask, Channel maskChannel = Channel.luminance}) {
   if (amount == 0.0) {

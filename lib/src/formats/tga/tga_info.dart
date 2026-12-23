@@ -36,6 +36,8 @@ class TgaInfo implements DecodeInfo {
   // Offset in the input file the image data starts at.
   int imageOffset = 0;
 
+  /// Populates the header fields from [header]. Fewer than 18 available bytes
+  /// leave the fields unchanged.
   void read(InputBuffer header) {
     if (header.length < 18) {
       return;
@@ -59,6 +61,8 @@ class TgaInfo implements DecodeInfo {
     screenOrigin = (flags & 0x30) >> 4;
   }
 
+  /// Checks whether the parsed Targa header describes a supported pixel
+  /// layout. This does not validate the pixel data.
   bool isValid() {
     if (pixelDepth != 8 &&
         pixelDepth != 16 &&

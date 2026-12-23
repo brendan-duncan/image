@@ -6,11 +6,12 @@ import '../image/image.dart';
 import '../util/point.dart';
 import 'blend_mode.dart';
 
-/// Fill a polygon defined by the given [vertices].
+/// Outlines the closed path through [vertices] in [color]. Use [thickness] for
+/// the line width in pixels and [antialias] for smoother edges.
 ///
-/// If [linearBlend] is true, partly transparent and antialiased pixels are
-/// blended as linear light, the colors taken as sRGB, which is slower but
-/// keeps thin and soft edges from looking too dark.
+/// [blend] selects how colors combine. [linearBlend] blends sRGB in linear
+/// light. The [maskChannel] of [mask] controls local strength when blending.
+/// Modifies and returns [src].
 Image drawPolygon(Image src,
     {required List<Point> vertices,
     required Color color,

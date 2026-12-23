@@ -13,7 +13,7 @@ class InputBuffer {
   int offset;
   bool bigEndian;
 
-  /// Create a InputStream for reading from a List&lt;int&rt;
+  /// Reads a window of [buffer] starting at [offset] for up to [length] bytes.
   InputBuffer(this.buffer,
       {this.bigEndian = false, this.offset = 0, int? length})
       : start = offset,
@@ -73,11 +73,9 @@ class InputBuffer {
     buffer.fillRange(offset + start, offset + start + length, value);
   }
 
-  /// Return a InputStream to read a subset of this stream. It does not
-  /// move the read position of this stream. [position] is specified relative
-  /// to the start of the buffer. If [position] is not specified, the current
-  /// read position is used. If [length] is not specified, the remainder of this
-  /// stream is used.
+  /// Returns a shared view of up to [count] bytes without advancing this
+  /// cursor. Starts at [position] relative to the buffer start, or the current
+  /// cursor if omitted, plus [offset] bytes.
   InputBuffer subset(int count, {int? position, int offset = 0}) {
     var pos = position != null ? start + position : this.offset;
     pos += offset;
@@ -113,6 +111,7 @@ class InputBuffer {
   /// Read a single byte.
   int readByte() => buffer[offset++];
 
+  /// Consumes one byte and returns its signed value from -128 through 127.
   int readInt8() => uint8ToInt8(readByte());
 
   /// Read [count] bytes from the stream.
@@ -144,6 +143,8 @@ class InputBuffer {
     return str;
   }
 
+  /// Reads byte character codes through the next newline, up to [maxLength]
+  /// bytes or the end of input. Includes the newline if read.
   String readStringLine([int maxLength = 256]) {
     final codes = <int>[];
     while (!isEOS) {
@@ -245,6 +246,9 @@ class InputBuffer {
         b1;
   }
 
+  /// Returns bytes without advancing the cursor. Supply an explicit [length]
+  /// for consistent results. The default zero produces an empty view for a
+  /// [Uint8List] backing store, but reads to the end for ordinary lists.
   List<int> toList([int offset = 0, int length = 0]) {
     if (buffer is Uint8List) {
       return toUint8List(offset, length);
@@ -254,6 +258,9 @@ class InputBuffer {
     return buffer.sublist(s, e);
   }
 
+  /// Returns [length] bytes starting [offset] bytes past the cursor without
+  /// advancing it. Defaults to all remaining bytes. A [Uint8List] backing
+  /// store is shared, otherwise the bytes are copied.
   Uint8List toUint8List([int offset = 0, int? length]) {
     final len = length ?? this.length - offset;
     if (buffer is Uint8List) {
@@ -268,6 +275,10 @@ class InputBuffer {
             buffer.sublist(this.offset + offset, this.offset + offset + len));
   }
 
+  /// Interprets bytes as native-endian words without advancing. For typed byte
+  /// storage the start plus [offset] must be four-byte aligned and the view
+  /// can extend to the end of the backing buffer. For ordinary lists the
+  /// remaining bytes are copied and [offset] is ignored.
   Uint32List toUint32List([int offset = 0]) {
     if (buffer is Uint8List) {
       final b = buffer as Uint8List;

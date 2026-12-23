@@ -4,10 +4,12 @@ import '../util/min_max.dart';
 
 enum SolarizeMode { highlights, shadows }
 
-/// Solarize the colors of the [src] image.
-/// {threshold} should be int from 1 to 254. If {mode} is
-/// SolarizeMode.highlights, bright objects become black, otherwise it will
-/// solarize shadows.
+/// Inverts selected RGB colors, then stretches the result. [mode] selects
+/// green values above [threshold] for highlights or below it for shadows.
+/// Choose a threshold from 1 to 254 on the 8-bit scale.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image solarize(Image src,
     {required int threshold, SolarizeMode mode = SolarizeMode.highlights}) {
   final max = src.maxChannelValue;

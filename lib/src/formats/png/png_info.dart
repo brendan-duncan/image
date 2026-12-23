@@ -13,6 +13,8 @@ class PngColorType {
   static const grayscaleAlpha = 4;
   static const rgba = 6;
 
+  /// Whether [value] is a supported PNG color type code. Bit depth
+  /// compatibility must be checked separately.
   static bool isValid(int? value) =>
       value == grayscale ||
       value == rgb ||

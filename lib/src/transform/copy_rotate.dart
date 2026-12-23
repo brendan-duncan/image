@@ -7,11 +7,12 @@ import '../util/_linear_rgb.dart';
 import '../util/_without_palette.dart';
 import '_pixel_bytes.dart';
 
-/// Returns a copy of the [src] image, rotated by [angle] degrees.
+/// Rotates a copy of each frame by [angle] degrees clockwise. Negative angles
+/// turn counterclockwise.
 ///
-/// If [linearBlend] is true, the colors, taken as sRGB, are interpolated as
-/// linear light, which is slower but keeps fine bright details from
-/// darkening. It has no effect with [Interpolation.nearest].
+/// Right angles move pixels exactly. Other angles adjust the canvas size and
+/// sample using [interpolation]. Palette images use nearest sampling. Enable
+/// [linearBlend] to interpolate sRGB in linear light.
 Image copyRotate(Image src,
     {required num angle,
     Interpolation interpolation = Interpolation.nearest,

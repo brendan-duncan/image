@@ -6,9 +6,13 @@ import '../util/_without_palette.dart';
 import '../util/math_util.dart';
 import '_frame_copy.dart';
 
-/// Apply sketch filter to the image.
+/// Highlights outlines to simulate a pencil drawing.
 ///
-/// [amount] controls the strength of the effect, in the range \[0, 1\].
+/// [amount] blends the original (0) with the full effect (1). The
+/// [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image sketch(Image src,
     {num amount = 1, Image? mask, Channel maskChannel = Channel.luminance}) {
   if (amount == 0) {

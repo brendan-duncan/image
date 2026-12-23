@@ -120,8 +120,11 @@ class PixelUint8 extends Iterable<num> implements Pixel {
     return _index < image.data.length;
   }
 
+  /// Retained for compatibility. Calling it has no effect.
   void updateCache() {}
 
+  /// Returns channel [ci] at this pixel, resolving the palette entry for
+  /// indexed images. Channel indices start at zero.
   num get(int ci) => palette != null
       ? palette!.get(data[_index], ci)
       : ci < numChannels

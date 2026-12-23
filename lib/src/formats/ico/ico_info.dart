@@ -19,6 +19,8 @@ class IcoInfo implements DecodeInfo {
 
   IcoInfo({required this.type, required this.numFrames, required this.images});
 
+  /// Reads the icon directory from [input] without decoding pixel data.
+  /// Returns null for an unrecognized header. Truncated input may throw.
   static IcoInfo? read(InputBuffer input) {
     if (input.readUint16() != 0) {
       return null;

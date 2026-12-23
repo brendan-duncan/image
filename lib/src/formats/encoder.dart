@@ -4,10 +4,10 @@ import '../image/image.dart';
 
 /// Base class for image format encoders.
 abstract class Encoder {
-  /// Encode an [image] to an image format.
-  /// If [singleFrame] is true, only the one Image will be encoded;
-  /// otherwise if image has animation, all frames of the [image] will be
-  /// encoded if the encoder supports animation.
+  /// Returns encoded bytes for [image]. When [singleFrame] is true only the
+  /// supplied frame is requested. Otherwise multi-image encoders can include
+  /// the other frames. Supported bit depths and metadata depend on the format.
+  /// Empty images can throw an `ImageException`.
   Uint8List encode(Image image, {bool singleFrame = false});
 
   /// True if the encoder supports animated Images; otherwise false.

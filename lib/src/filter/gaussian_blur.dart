@@ -7,13 +7,25 @@ import 'separable_kernel.dart';
 
 Map<int, SeparableKernel> _gaussianKernelCache = {};
 
-/// Apply gaussian blur to the [src] image. [radius] determines how many pixels
+/// Apply Gaussian blur to the [src] image. [radius] determines how many pixels
 /// away from the current pixel should contribute to the blur, where 0 is no
 /// blur and the larger the radius, the stronger the blur.
 ///
 /// If [linearBlend] is true, the colors, taken as sRGB, are averaged as linear
 /// light, which is slower but keeps bright details from fading into darker
 /// surroundings.
+///
+/// Blurs alpha as well as color. A nonpositive radius leaves the input
+/// unchanged.
+///
+/// The [maskChannel] of [mask] blends each pass with the original pixels.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
+///
+/// ```dart
+/// final result = img.gaussianBlur(image, radius: 3);
+/// ```
 Image gaussianBlur(Image src,
     {required int radius,
     bool linearBlend = false,

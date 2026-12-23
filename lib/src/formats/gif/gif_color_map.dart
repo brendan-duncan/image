@@ -17,6 +17,7 @@ class GifColorMap {
         transparent = other.transparent,
         _palette = PaletteUint8.from(other._palette);
 
+  /// Returns a new RGBA color for [index], including GIF transparency.
   ColorUint8 color(int index) {
     final r = red(index);
     final g = green(index);
@@ -25,10 +26,15 @@ class GifColorMap {
     return ColorUint8.rgba(r, g, b, a);
   }
 
+  /// Replaces the 8-bit RGB components at [index]. Transparency is selected
+  /// separately by [transparent].
   void setColor(int index, int r, int g, int b) {
     _palette.setRgb(index, r, g, b);
   }
 
+  /// Finds the closest palette index by squared color distance. Fully
+  /// transparent input uses [transparent] when defined. Returns -1 for an
+  /// empty palette without a match.
   int findColor(num r, num g, num b, num a) {
     num closestDistance = -1;
     var closestIndex = -1;
@@ -61,14 +67,20 @@ class GifColorMap {
     return closestIndex;
   }
 
+  /// Returns the 8-bit red component at palette index [color].
   int red(int color) => _palette.getRed(color) as int;
 
+  /// Returns the 8-bit green component at palette index [color].
   int green(int color) => _palette.getGreen(color) as int;
 
+  /// Returns the 8-bit blue component at palette index [color].
   int blue(int color) => _palette.getBlue(color) as int;
 
+  /// Returns 0 for the transparent index and 255 for all other entries.
   int alpha(int color) => (color == transparent) ? 0 : 255;
 
+  /// Returns the underlying RGB palette if opaque, or a new RGBA palette with
+  /// the transparent index expanded to zero alpha.
   PaletteUint8 getPalette() {
     if (transparent == null) {
       return _palette;

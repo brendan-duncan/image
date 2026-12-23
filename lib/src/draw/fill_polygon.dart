@@ -8,11 +8,11 @@ import '../image/image.dart';
 import '../util/point.dart';
 import 'blend_mode.dart';
 
-/// Fill a polygon defined by the given [vertices].
+/// Fills the interior of the closed path through [vertices] with [color].
 ///
-/// If [linearBlend] is true, partly transparent and antialiased pixels are
-/// blended as linear light, the colors taken as sRGB, which is slower but
-/// keeps thin and soft edges from looking too dark.
+/// [blend] selects how colors combine. [linearBlend] blends sRGB in linear
+/// light. The [maskChannel] of [mask] controls local strength when blending.
+/// Modifies and returns [src].
 Image fillPolygon(Image src,
     {required List<Point> vertices,
     BlendMode blend = BlendMode.alpha,

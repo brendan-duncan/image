@@ -177,9 +177,9 @@ class Image extends Iterable<Pixel> {
 
   /// Create an image from raw data in [bytes].
   ///
-  /// [format] defines the data type of pixel channel values. [Format].uint8
+  /// [format] defines the data type of pixel channel values. [Format.uint8]
   /// is the most typical format for images, where each pixel value is an
-  /// unsigned byte with values in the range [0, 255].
+  /// unsigned byte with values from 0 to 255.
   ///
   /// [rowStride] is the row stride, in bytes, of the source data [bytes].
   /// This may be different than the rowStride of the [Image], as some data
@@ -191,15 +191,18 @@ class Image extends Iterable<Pixel> {
   /// If omitted, the count is inferred from [order]. If both are omitted,
   /// the count defaults to 3.
   ///
-  /// [order] can be used if the source [bytes] has a different channel order
-  /// than RGBA. [ChannelOrder].bgra will rearrange the color channels from
-  /// BGRA to what Image wants, RGBA.
+  /// [order] describes the source layout. For example, [ChannelOrder.bgra]
+  /// rearranges BGRA into RGBA. For a typed list view pass its byte offset as
+  /// well as its buffer. Use a decoder for encoded JPEG or PNG bytes.
   ///
-  /// For example, given an Html Canvas, you could create an image:
-  /// var bytes = canvas.getContext('2d').getImageData(0, 0,
-  ///   canvas.width, canvas.height).data;
-  /// var image = Image.fromBytes(width: canvas.width, height: canvas.height,
-  ///     bytes: canvasBytes, numChannels: 4);
+  /// ```dart
+  /// final rgba = image
+  ///     .convert(format: img.Format.uint8, numChannels: 4)
+  ///     .toUint8List();
+  /// final copy = img.Image.fromBytes(
+  ///     width: image.width, height: image.height, bytes: rgba.buffer,
+  ///     bytesOffset: rgba.offsetInBytes, numChannels: 4);
+  /// ```
   Image.fromBytes(
       {required int width,
       required int height,
@@ -341,12 +344,14 @@ class Image extends Iterable<Pixel> {
   /// frame.
   int get numFrames => frames.length;
 
-  /// Get a frame from this image. If the Image is not animated, this
-  /// Image will be returned; otherwise the particular frame Image will
-  /// be returned.
+  /// Returns the frame at zero-based [index]. Frame zero is this image. An
+  /// index outside the frame list throws [RangeError].
   Image getFrame(int index) => frames[index];
 
-  /// Add a frame to the animation of this Image.
+  /// Appends [image] by reference, sets its frame index and returns it. Omit
+  /// [image] for a blank frame with the same dimensions and layout. Frame zero
+  /// is the image itself. Use `singleFrame: true` when encoding it as a still
+  /// PNG.
   Image addFrame([Image? image]) {
     image ??= Image.from(this, noAnimation: true, noPixels: true);
     image.frameIndex = frames.length;
@@ -439,7 +444,9 @@ class Image extends Iterable<Pixel> {
     }
   }
 
-  /// Create a copy of this image.
+  /// Returns an independent copy. Set [noAnimation] to omit later frames.
+  /// [noPixels] skips copying pixel values for the first frame. Use both flags
+  /// to allocate a blank frame with the same layout.
   Image clone({bool noAnimation = false, bool noPixels = false}) =>
       Image.from(this, noAnimation: noAnimation, noPixels: noPixels);
 
@@ -471,12 +478,18 @@ class Image extends Iterable<Pixel> {
 
   set exif(ExifData exif) => _exif = exif;
 
+  /// Whether the image contains an auxiliary channel with this [name], such as
+  /// a depth map.
   bool hasExtraChannel(String name) =>
       extraChannels != null && extraChannels!.containsKey(name);
 
+  /// Returns the stored auxiliary data for [name], or null if absent. Edits to
+  /// the returned data affect this image.
   ImageData? getExtraChannel(String name) =>
       extraChannels != null ? extraChannels![name] : null;
 
+  /// Stores [data] under [name] without copying it. Pass null to remove that
+  /// extra channel. The main pixel layout stays unchanged.
   void setExtraChannel(String name, ImageData? data) {
     if (extraChannels == null && data == null) {
       return;
@@ -631,8 +644,10 @@ class Image extends Iterable<Pixel> {
   Color getColor(num r, num g, num b, [num? a]) =>
       data?.getColor(r, g, b, a) ?? ColorUint8(0);
 
-  /// Return the [Pixel] at the given coordinates. If [pixel] is provided,
-  /// it will be updated and returned rather than allocating a new [Pixel].
+  /// Returns a writable view at ([x], [y]). Changes to its channels update
+  /// this image. Pass a compatible [pixel] to reuse its storage in a loop.
+  /// Coordinates must be in bounds. Use [getPixelSafe] or [getPixelClamped] if
+  /// they might fall outside the image.
   Pixel getPixel(int x, int y, [Pixel? pixel]) =>
       data?.getPixel(x, y, pixel) ?? Pixel.undefined;
 
@@ -653,6 +668,9 @@ class Image extends Iterable<Pixel> {
     return getPixel(x, y, pixel);
   }
 
+  /// Reads the raw palette index at ([x], [y]), or the first channel for
+  /// direct color. Supply in-bounds coordinates. Use [getPixel] to access the
+  /// corresponding color.
   int getPixelIndex(int x, int y) => data?.getPixel(x, y).index.toInt() ?? 0;
 
   /// Get the pixel using the given [interpolation] type for non-integer pixel
@@ -1069,13 +1087,18 @@ class Image extends Iterable<Pixel> {
   /// the image will be initialized to 0.
   void clear([Color? color]) => data?.clear(color);
 
-  /// Convert this image to a new [format] or number of channels, [numChannels].
-  /// If the new number of channels is 4 and the current image does
-  /// not have an alpha channel, then the given [alpha] value will be used
-  /// to set the new alpha channel. If [alpha] is not provided, then the
-  /// [maxChannelValue] will be used to set the alpha. If [withPalette] is
-  /// true, and to target format and numChannels has fewer than 256 colors,
-  /// then the new image will be converted to use a palette.
+  /// Returns a new image in [format] with [numChannels] components per pixel.
+  /// The format and channel count default to those of the source. By default
+  /// palette indices are expanded to colors. New alpha defaults to full
+  /// opacity. Supply [alpha] in the destination scale. On a matching layout an
+  /// explicit alpha replaces existing alpha.
+  ///
+  /// Use [withPalette] for indexed storage when the colors fit the palette.
+  /// Use `quantize` to reduce the color count first if needed.
+  ///
+  /// [noAnimation] stops after the first frame during conversion. If the
+  /// layout already matches, the copy retains all frames. Use
+  /// `clone(noAnimation: true)` first to guarantee a single frame.
   Image convert(
       {Format? format,
       int? numChannels,

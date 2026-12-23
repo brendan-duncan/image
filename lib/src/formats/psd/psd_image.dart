@@ -93,6 +93,9 @@ class PsdImage implements DecodeInfo {
 
   // Decode the raw psd structure without rendering the output image.
   // Use [renderImage] to render the output image.
+  /// Reads resources, layers and image data once. Returns false for an invalid
+  /// header or an already consumed input. Invalid channel counts and oversized
+  /// images throw [ImageException].
   bool decode() {
     if (!isValid || _input == null) {
       return false;
@@ -126,6 +129,8 @@ class PsdImage implements DecodeInfo {
     return true;
   }
 
+  /// Calls [decode] and returns the composite, or null if decoding returns
+  /// false. Use [renderImage] if the document has already been decoded.
   Image? decodeImage() {
     if (!decode()) {
       return null;
@@ -134,6 +139,8 @@ class PsdImage implements DecodeInfo {
     return renderImage();
   }
 
+  /// Returns the cached composite if available. Otherwise composites visible
+  /// layers into an RGBA image and caches the result.
   Image renderImage() {
     if (mergedImage != null) {
       return mergedImage!;
@@ -556,6 +563,9 @@ class PsdImage implements DecodeInfo {
           ? data[si]
           : ((data[si] << 8) | data[si + 1]) >> 8;
 
+  /// Combines [channelList] into an image of [width] by [height] pixels using
+  /// the PSD [colorMode] and [bitDepth]. Unsupported color modes or depths can
+  /// throw [ImageException].
   static Image createImageFromChannels(PsdColorMode? colorMode, int? bitDepth,
       int width, int height, List<PsdChannel> channelList) {
     final channels = <int, PsdChannel>{};

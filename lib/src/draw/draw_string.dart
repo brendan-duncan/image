@@ -5,18 +5,17 @@ import '../image/image.dart';
 import 'blend_mode.dart';
 import 'draw_pixel.dart';
 
-/// Draw a string horizontally into [image] at
-/// position [x],[y] with the given [color].
-/// If [x] is not specified, the string will be centered horizontally.
-/// If [y] is not specified, the string will be centered vertically.
+/// Draws [string] with [font], tinted by [color]. Omit [x] or [y] to center
+/// along that axis. [rightJustify] makes [x] the right edge. Enable [wrap] to
+/// break long lines at word boundaries.
 ///
-/// You can load your own font, or use one of the existing ones
-/// such as: arial14, arial24, or arial48.
-///  Fonts can be create with a tool such as: https://ttf2fnt.com/
+/// [blend] selects how colors combine. [linearBlend] blends sRGB in linear
+/// light. The [maskChannel] of [mask] controls local strength when blending.
+/// Modifies and returns [image].
 ///
-/// If [linearBlend] is true, partly transparent and antialiased pixels are
-/// blended as linear light, the colors taken as sRGB, which is slower but
-/// keeps thin and soft edges from looking too dark.
+/// ```dart
+/// img.drawString(image, 'Hi', font: img.arial14);
+/// ```
 Image drawString(Image image, String string,
     {required BitmapFont font,
     int? x,

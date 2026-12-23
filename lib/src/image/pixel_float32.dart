@@ -108,6 +108,8 @@ class PixelFloat32 extends Iterable<num> implements Pixel {
     return _index < image.data.length;
   }
 
+  /// Advances this pixel iterator. Returns false when there are no more
+  /// pixels.
   bool nextPixel() => moveNext();
 
   @override

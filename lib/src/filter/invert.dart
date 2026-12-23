@@ -3,7 +3,13 @@ import '../image/image.dart';
 import '../util/_without_palette.dart';
 import '../util/math_util.dart';
 
-/// Invert the colors of the [src] image.
+/// Creates a photographic negative by subtracting each RGB value from the
+/// maximum channel value. Alpha stays unchanged.
+///
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image invert(Image src,
     {Image? mask, Channel maskChannel = Channel.luminance}) {
   if (src.hasPalette) {

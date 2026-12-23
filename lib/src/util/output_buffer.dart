@@ -12,6 +12,8 @@ class OutputBuffer {
       : _buffer = Uint8List(size ?? _blockSize),
         length = 0;
 
+  /// Resets the written length to zero and keeps the allocated storage for
+  /// reuse. Earlier byte views can be overwritten.
   void rewind() {
     length = 0;
   }
@@ -43,6 +45,8 @@ class OutputBuffer {
     length += len;
   }
 
+  /// Appends the remaining bytes from [bytes] without changing its read
+  /// position.
   void writeBuffer(InputBuffer bytes) {
     final bytesLength = bytes.length;
     final requiredLength = length + bytesLength;
@@ -79,6 +83,8 @@ class OutputBuffer {
     writeByte((value >> 24) & 0xff);
   }
 
+  /// Appends [value] as four single-precision bytes in the configured byte
+  /// order.
   void writeFloat32(double value) {
     final fb = Float32List(1);
     fb[0] = value;
@@ -96,6 +102,8 @@ class OutputBuffer {
     writeByte(b[3]);
   }
 
+  /// Appends [value] as eight double-precision bytes in the configured byte
+  /// order.
   void writeFloat64(double value) {
     final fb = Float64List(1);
     fb[0] = value;

@@ -18,6 +18,14 @@ import 'copy_resize.dart';
 /// resizing mutates [src] and retains the original buffer capacity, so raw
 /// getBytes() may include bytes beyond the resized logical pixel range.
 ///
+/// Supply one positive dimension to keep the aspect ratio or both to stretch.
+/// Set [maintainAspect] to fit inside both dimensions, centering the result
+/// and padding with [backgroundColor]. Omitting both dimensions throws
+/// [ImageException].
+///
+/// EXIF orientation is applied before sizing. [interpolation] defaults to
+/// nearest, which is always used for palette images.
+///
 /// If [linearBlend] is true, the colors, taken as sRGB, are blended as linear
 /// light, which is slower but keeps fine bright details, such as text or
 /// highlights, from darkening as the image shrinks. It returns a new

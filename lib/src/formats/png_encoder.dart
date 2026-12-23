@@ -35,6 +35,9 @@ class PngEncoder extends Encoder {
 
   int _numChannels(Image image) => image.hasPalette ? 1 : image.numChannels;
 
+  /// Appends [image] as one PNG or APNG frame. Call [start] with the total
+  /// frame count first and [finish] after the last frame. Use consistent
+  /// dimensions and pixel formats across frames.
   void addFrame(Image image) {
     // PNG can't encode HDR formats, and can only encode formats with fewer
     // than 8 bits if they have a palette. In the case of incompatible

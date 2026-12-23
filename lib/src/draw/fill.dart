@@ -3,7 +3,10 @@ import '../color/color.dart';
 import '../image/image.dart';
 import '../util/math_util.dart';
 
-/// Set all of the pixels of an [image] to the given [color].
+/// Replaces pixels with [color], including its alpha.
+///
+/// The [maskChannel] of [mask] controls local strength when blending. Modifies
+/// and returns [image].
 Image fill(Image image,
     {required Color color,
     Image? mask,

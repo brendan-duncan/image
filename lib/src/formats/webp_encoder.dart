@@ -19,8 +19,8 @@ import 'webp/webp_container.dart';
 /// quietly ignore it:
 ///
 /// ```dart
-/// WebPEncoder(quality: 40);                    // still lossless
-/// WebPEncoder(lossless: false, quality: 40);   // lossy, as intended
+/// img.WebPEncoder(quality: 40);                    // still lossless
+/// img.WebPEncoder(lossless: false, quality: 40);   // lossy, as intended
 /// ```
 ///
 /// Lossless uses the VP8L bitstream, lossy the VP8 one, wrapped either way in a

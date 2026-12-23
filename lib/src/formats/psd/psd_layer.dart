@@ -367,10 +367,12 @@ class PsdLayer {
     }
   }
 
-  // Is this layer visible?
+  /// Whether the hidden flag is clear on this layer. Parent visibility and
+  /// opacity are separate.
   bool isVisible() => flags & PsdFlag.hidden == 0;
 
-  // Is this layer a folder?
+  /// Returns the section divider type identifying a layer or group boundary.
+  /// Defaults to a normal layer.
   int type() {
     if (additionalData.containsKey(PsdLayerSectionDivider.tagName)) {
       final section = additionalData[PsdLayerSectionDivider.tagName]
@@ -380,8 +382,7 @@ class PsdLayer {
     return PsdLayerSectionDivider.normal;
   }
 
-  // Get the channel for the given [id].
-  // Returns null if the layer does not have the given channel.
+  /// Returns the first channel with this PSD [id], or null if absent.
   PsdChannel? getChannel(int id) {
     for (var i = 0; i < channels.length; ++i) {
       if (channels[i].id == id) {
@@ -391,6 +392,8 @@ class PsdLayer {
     return null;
   }
 
+  /// Reads the channel planes from [input] using the depth and color mode of
+  /// [psd] and stores the reconstructed layer image.
   void readImageData(InputBuffer input, PsdImage psd) {
     for (var i = 0; i < channels.length; ++i) {
       channels[i].readPlane(input, width, height, psd.depth);

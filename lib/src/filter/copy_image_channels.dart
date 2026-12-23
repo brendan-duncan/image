@@ -3,8 +3,20 @@ import '../image/image.dart';
 import '../util/_without_palette.dart';
 import '../util/math_util.dart';
 
-/// Copy channels from the [from] image to the [src] image. If [scaled] is
-/// true, then the from image will be scaled to the src image resolution.
+/// Copies selected channels from [from] into [src]. [red],
+/// [green], [blue] and [alpha] select the source for each output channel.
+/// Omitted channels keep their values. Enable [scaled] for nearest-neighbor
+/// scaling, otherwise [from] must cover the destination.
+///
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
+///
+/// ```dart
+/// final result = img.copyImageChannels(
+///     image, from: image, red: img.Channel.blue);
+/// ```
 Image copyImageChannels(Image src,
     {required Image from,
     bool scaled = false,

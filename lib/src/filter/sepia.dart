@@ -2,9 +2,13 @@ import '../color/channel.dart';
 import '../image/image.dart';
 import '../util/_without_palette.dart';
 
-/// Apply sepia tone to the image.
+/// Gives the image the warm brown tint of an old photograph.
 ///
-/// [amount] controls the strength of the effect, in the range \[0, 1\].
+/// [amount] blends the original (0) with the full effect (1). The
+/// [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image sepia(Image src,
     {num amount = 1, Image? mask, Channel maskChannel = Channel.luminance}) {
   if (amount == 0) {

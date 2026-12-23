@@ -4,21 +4,14 @@ import '../image/image.dart';
 import 'decode_info.dart';
 import 'image_format.dart';
 
-/// Base class for image format decoders.
+/// Reads an encoded image into memory. Pixel format, precision and channel
+/// count depend on the source and decoder. Inspect [Image.format] and
+/// [Image.numChannels] before using raw pixels.
 ///
-/// Image pixels are stored as 32-bit unsigned ints, so all formats, regardless
-/// of their encoded color resolutions, decode to 32-bit RGBA images. Encoders
-/// can reduce the color resolution back down to their required formats.
-///
-/// Some image formats support multiple frames, often for encoding animation.
-/// In such cases, the [decode] method will decode all of the frames,
-/// unless the frame argument is specified for a particular frame to decode.
-/// [startDecode] will initiate decoding of the file, and [decodeFrame] will
-/// then decode a specific frame from the file, allowing for animations to be
-/// decoded one frame at a time. Some formats, such as TIFF, may store multiple
-/// frames, but their use of frames is for multiple page documents and not
-/// animation. The terms 'animation' and 'frames' simply refer to 'pages' in
-/// this case.
+/// Use [decode] for a complete image. For formats that support incremental
+/// decoding, call [startDecode] once and then [decodeFrame] for individual
+/// frames. TIFF frames represent pages and ICO frames can represent different
+/// sizes.
 abstract class Decoder {
   /// The maxPixels used by decoders created without one, including the
   /// decoders used by decodeImage. The default of 2^28 (16384 x 16384) allows
@@ -30,29 +23,30 @@ abstract class Decoder {
 
   ImageFormat get format => ImageFormat.invalid;
 
-  /// A light-weight function to test if the given file is able to be decoded
-  /// by this Decoder.
+  /// Checks whether [bytes] look like this format. A positive result can still
+  /// be followed by a decode failure.
   bool isValidFile(Uint8List bytes);
 
-  /// Decode the file and extract a single image from it. If the file is
-  /// animated, and [frame] is specified, that particular frame will be decoded.
-  /// Otherwise if the image is animated and [frame] is null, the returned
-  /// [Image] will include all frames. If there was a problem decoding the
-  /// [Image], null will be returned.
+  /// Decodes [bytes], including all animation frames by default. A zero-based
+  /// [frame] requests a single stored frame, which may be only a partial
+  /// update.
+  ///
+  /// Returns null if no image can be decoded. Invalid or oversized data can
+  /// also throw an `ImageException`.
   Image? decode(Uint8List bytes, {int? frame});
 
-  /// Start decoding the data as an animation sequence, but don't actually
-  /// process the frames until they are requested with decodeFrame.
+  /// Reads the header and prepares [bytes] for [decodeFrame]. Returns format
+  /// metadata or null on failure. Some formats require additional work during
+  /// setup.
   DecodeInfo? startDecode(Uint8List bytes);
 
   /// How many frames are available to be decoded. [startDecode] should have
   /// been called first. Non animated image files will have a single frame.
   int numFrames();
 
-  /// Decode a single frame from the data that was set with [startDecode].
-  /// If [frame] is out of the range of available frames, null is returned.
-  /// Non animated image files will only have [frame] 0. An [Image]
-  /// is returned, which provides the image, and top-left coordinates of the
-  /// image, as animated frames may only occupy a subset of the canvas.
+  /// Reads zero-based [frame] after [startDecode]. For a still image request
+  /// frame zero. An animation update can be smaller than the full canvas. Use
+  /// the format metadata for placement and timing. Check for a null result
+  /// before using the pixels.
   Image? decodeFrame(int frame);
 }

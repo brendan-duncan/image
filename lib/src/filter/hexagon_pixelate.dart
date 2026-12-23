@@ -4,11 +4,15 @@ import '../util/_without_palette.dart';
 import '../util/math_util.dart';
 import '_frame_copy.dart';
 
-/// Apply the hexagon pixelate filter to the image.
+/// Groups pixels into a honeycomb pattern. Increase the positive [size] for
+/// larger cells. [centerX] and [centerY] position the grid origin in pixels,
+/// near the top left by default.
 ///
-/// [centerX] and [centerY] are the pixel position of the hexagon grid's
-/// origin. By default the grid keeps its original placement, about half a
-/// pixel from the image origin.
+/// [amount] blends the original (0) with the full effect (1). The
+/// [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image hexagonPixelate(Image src,
     {int? centerX,
     int? centerY,

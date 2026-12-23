@@ -7,7 +7,14 @@ import 'gaussian_blur.dart';
 import 'remap_colors.dart';
 import 'scale_rgba.dart';
 
-/// Create a drop-shadow effect for the image.
+/// Returns a new RGBA image with a shadow behind the first frame. Positive
+/// [hShadow] and [vShadow] move the shadow right and down in pixels. [blur]
+/// sets the soft edge radius, with negative values treated as zero.
+/// [shadowColor] defaults to half-transparent black.
+///
+/// ```dart
+/// final result = img.dropShadow(image, 4, 6, 3);
+/// ```
 Image dropShadow(Image src, int hShadow, int vShadow, int blur,
     {Color? shadowColor}) {
   if (blur < 0) {

@@ -27,6 +27,11 @@ num _smoothStep(num edge0, num edge1, num x) {
 ///
 /// If [linearBlend] is true, the colors, taken as sRGB, are blended as linear
 /// light, which is slower but darkens the way a lens does.
+///
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image vignette(Image src,
     {num start = 0.3,
     num end = 0.85,

@@ -1,7 +1,7 @@
 # Tutorial
 
 This tutorial walks through the basics: adding the library, decoding an image, inspecting and processing it,
-and encoding the result. It ends with recipes for common tasks.
+and encoding the result. It also includes recipes for common tasks and a glossary.
 
 - [Setup](#setup)
 - [Decode an image](#decode-an-image)
@@ -12,6 +12,7 @@ and encoding the result. It ends with recipes for common tasks.
 - [Run work in the background](#run-work-in-the-background)
 - [Use the library on the web](#use-the-library-on-the-web)
 - [Recipes](#recipes)
+- [Image terms](#image-terms)
 
 ## Setup
 
@@ -36,10 +37,10 @@ and web), and the browser. Functions that read or write files need `dart:io`; on
 ## Decode an image
 
 Decoding turns encoded file bytes (JPEG, PNG, ...) into an [Image](image_data.md). The decode functions
-return `null` when they can't decode the data, so check the result. They can also throw, and decoders only
-throw `ImageException`: `decodeJpg` and `decodeExr` throw for data that isn't a JPEG or EXR, corrupt or
-truncated files can make any decoder throw, and so can an image larger than the `maxPixels` limit
-(`Decoder.defaultMaxPixels`, 2^28 pixels by default). Catch exceptions when decoding files you don't control.
+can return `null`, so always check the result. Invalid, truncated or oversized data can also throw
+`ImageException`. Catch it when decoding files you don't control. File access can throw
+`FileSystemException`, and invalid options such as `decodeJpg(bytes, scale: 3)` throw `ArgumentError`.
+See [size limits](formats.md#size-limits) for the default pixel budget and how to change it.
 
 ```dart
 import 'dart:io';
@@ -59,7 +60,7 @@ Future<void> main() async {
   final bytes = await File('photo.jpg').readAsBytes();
   final jpg = img.decodeJpg(bytes);
 
-  // From bytes of an unknown format: each decoder is tried in turn.
+  // Use the first decoder that recognizes the bytes.
   final any = img.decodeImage(bytes);
 
   // From bytes, choosing the decoder by a file name.
@@ -68,15 +69,15 @@ Future<void> main() async {
 ```
 
 There is a decoder for each format: `decodeJpg`, `decodePng`, `decodeGif`, `decodeWebP`, `decodeBmp`,
-`decodeTiff`, `decodeTga`, `decodeIco`, `decodePsd`, `decodeExr`, `decodePnm` and `decodePvr`, each with a
-`...File` version that reads a path. See [Image Formats](formats.md) for the formats and their options.
+`decodeTiff`, `decodeTga`, `decodeIco`, `decodePsd`, `decodeExr`, `decodeFarbfeld`, `decodePnm` and `decodePvr`.
+Each has a `...File` version that reads a path. See [Image Formats](formats.md) for their options.
 
 Two options are worth knowing about early:
 
 ```dart
 // Decode a JPEG at 1/2, 1/4 or 1/8 size: much faster for thumbnails.
 final preview = img.decodeJpg(bytes, scale: 4);
-// Decode only the first frame of an animated GIF, PNG or WebP.
+// Read the first stored frame of an animated GIF.
 final firstFrame = img.decodeGif(gifBytes, frame: 0);
 ```
 
@@ -126,21 +127,21 @@ final cropped = img.copyCrop(resized, x: 100, y: 50, width: 400, height: 300);
 // Rotate 90 degrees. Returns a new image.
 final rotated = img.copyRotate(cropped, angle: 90);
 
-// Filters modify the image in place, and return it so calls can be chained.
-img.adjustColor(rotated, contrast: 1.2, saturation: 1.1);
-img.gaussianBlur(rotated, radius: 2);
+// Keep each result in case a filter needs to convert a palette image.
+final adjusted = img.adjustColor(rotated, contrast: 1.2, saturation: 1.1);
+final blurred = img.gaussianBlur(adjusted, radius: 2);
 
 // Draw on it, also in place.
-img.drawString(rotated, 'Hello', font: img.arial24, x: 10, y: 10,
+img.drawString(blurred, 'Hello', font: img.arial24, x: 10, y: 10,
     color: img.ColorRgb8(255, 255, 255));
-img.fillRect(rotated,
+img.fillRect(blurred,
     x1: 10, y1: 50, x2: 110, y2: 80, color: img.ColorRgba8(255, 0, 0, 128));
 ```
 
 To keep the original when using an in-place function, work on a copy: `img.grayscale(image.clone())`.
 
 Photos from phones often store their rotation in EXIF data rather than rotating the pixels. `copyResize` applies
-that orientation automatically; for other operations call `img.bakeOrientation(image)` first. See
+that orientation automatically; for other operations use `final upright = img.bakeOrientation(image);` first. See
 [Transform Functions](transform.md) and [EXIF Data](exif.md).
 
 ## Encode and save
@@ -332,10 +333,16 @@ Future<void> main() async {
 import 'package:image/image.dart' as img;
 
 img.Image grayscaleAlpha(img.Image image) {
-  // Convert to RGBA if the image doesn't already have an alpha channel.
-  final rgba = image.convert(numChannels: 4);
+  // Use 8-bit RGBA so the output can store 256 levels of opacity.
+  final rgba = image.convert(format: img.Format.uint8, numChannels: 4);
   // Copy the luminance (brightness) of each pixel into its alpha channel.
   return img.remapColors(rgba, alpha: img.Channel.luminance);
+}
+
+Future<void> main() async {
+  final image = await img.decodeImageFile('photo.jpg');
+  if (image == null) return;
+  await img.encodePngFile('masked.png', grayscaleAlpha(image));
 }
 ```
 
@@ -351,7 +358,9 @@ Future<void> main() async {
   }
   // frames holds every frame; a still image has a single frame, itself.
   for (final frame in anim.frames) {
-    await img.encodePngFile('animated_${frame.frameIndex}.png', frame);
+    // Frame zero also owns the animation. Write just its pixels.
+    await img.encodePngFile('animated_${frame.frameIndex}.png', frame,
+        singleFrame: true);
   }
 }
 ```
@@ -391,17 +400,46 @@ Future<void> main(List<String> args) async {
 import 'package:image/image.dart' as img;
 
 List<img.Image> splitImage(img.Image image, int columns, int rows) {
-  final tileWidth = (image.width / columns).round();
-  final tileHeight = (image.height / rows).round();
+  if (columns < 1 || rows < 1 || columns > image.width || rows > image.height) {
+    throw ArgumentError('Each tile must contain at least one pixel.');
+  }
   final tiles = <img.Image>[];
-  for (var y = 0; y < image.height; y += tileHeight) {
-    for (var x = 0; x < image.width; x += tileWidth) {
-      tiles.add(
-          img.copyCrop(image, x: x, y: y, width: tileWidth, height: tileHeight));
+  for (var row = 0; row < rows; row++) {
+    final y = row * image.height ~/ rows;
+    final bottom = (row + 1) * image.height ~/ rows;
+    for (var col = 0; col < columns; col++) {
+      final x = col * image.width ~/ columns;
+      final right = (col + 1) * image.width ~/ columns;
+      tiles.add(img.copyCrop(image,
+          x: x, y: y, width: right - x, height: bottom - y));
     }
   }
   return tiles;
 }
+
+Future<void> main() async {
+  final image = await img.decodeImageFile('photo.jpg');
+  if (image == null) return;
+  final tiles = splitImage(image, 3, 2);
+  for (var i = 0; i < tiles.length; i++) {
+    await img.encodePngFile('tile_$i.png', tiles[i]);
+  }
+}
 ```
 
-`copyCrop` clips the region to the image, so tiles on the right and bottom edges can be smaller.
+Computing each boundary from the full image size spreads any leftover pixels across the grid.
+For example, 10 pixels split into three columns gives widths of 3, 3 and 4.
+
+## Image terms
+
+| Term | What it means in this library |
+|---|---|
+| Channel | One value per pixel. RGB has red, green and blue channels. RGBA adds [alpha](color.md). |
+| Alpha | Opacity. In an 8-bit image, 0 is transparent, 255 is opaque and 128 is about half opaque. |
+| Luminance | A measure of brightness that gives green more weight than red or blue. Many [masks](filters.md#masks) use it to control filter strength. |
+| Palette | A table of colors. An [indexed image](image_data.md#palettes) stores the position of a color in the table at each pixel. |
+| Interpolation | How a [resize or rotation](transform.md#interpolation) chooses colors between pixels. Nearest picks one pixel. Linear blends nearby pixels. |
+| Convolution | A weighted combination of neighboring pixels. The weights, called a kernel, can [blur, sharpen or detect edges](filters.md#convolution). |
+| Quantization | Reducing the number of distinct colors, for example to fit a [GIF palette](color_quantization.md). |
+| Dithering | Arranging available colors in fine patterns so a gradient looks smoother after quantization. |
+| Color space | A way of interpreting channel values as colors. [sRGB and linear light](color.md#blending-in-linear-light) give different results when averaging colors. |

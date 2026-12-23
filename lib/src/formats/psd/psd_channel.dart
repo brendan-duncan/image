@@ -37,6 +37,9 @@ class PsdChannel {
         input, width, height, bitDepth, compression, lineLengths, planeNumber);
   }
 
+  /// Reads one channel of [width] by [height] samples from [input] using
+  /// [bitDepth]. If [compression] is omitted it is read from the stream. For
+  /// run-length encoding, [planeNum] selects the rows in [lineLengths].
   void readPlane(InputBuffer input, int width, int height, int? bitDepth,
       [int? compression, Uint16List? lineLengths, int planeNum = 0]) {
     if (input.length < 2) {

@@ -106,6 +106,8 @@ class ExrImage implements DecodeInfo {
     return true;
   }
 
+  /// Returns zero-based part [i] of the OpenEXR file. Indices outside
+  /// [numParts] throw [RangeError].
   ExrPart getPart(int i) => _parts[i];
 
   int get numParts => _parts.length;

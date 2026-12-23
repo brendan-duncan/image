@@ -10,8 +10,12 @@ import 'png_encoder.dart';
 abstract class WinEncoder extends Encoder {
   int get type;
 
+  /// Returns the color plane count for an icon or the horizontal hot spot in
+  /// pixels for cursor entry [index].
   int colorPlanesOrXHotSpot(int index);
 
+  /// Returns the bit depth for an icon or the vertical hot spot in pixels for
+  /// cursor entry [index].
   int bitsPerPixelOrYHotSpot(int index);
 
   @override
@@ -27,6 +31,9 @@ abstract class WinEncoder extends Encoder {
   @override
   bool get supportsAnimation => true;
 
+  /// Encodes [images] in order as PNG-compressed icon or cursor entries. Each
+  /// entry can have its own size. Width or height over 256 pixels throws
+  /// [ImageException].
   Uint8List encodeImages(List<Image> images) {
     final count = images.length;
 

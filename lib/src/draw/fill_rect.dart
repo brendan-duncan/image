@@ -6,8 +6,12 @@ import '../image/image.dart';
 import '../util/_circle_test.dart';
 import '../util/math_util.dart';
 
-/// Fill a rectangle in the image [src] with the given [color] with the corners
-/// [x1],[y1] and [x2],[y2].
+/// Fills the rectangle from ([x1], [y1]) to ([x2], [y2]) with [color]. Use
+/// [radius] for rounded corners. For square corners disabling [alphaBlend]
+/// replaces pixels directly, bypassing the mask.
+///
+/// The [maskChannel] of [mask] controls local strength when blending. Modifies
+/// and returns [src].
 Image fillRect(Image src,
     {required int x1,
     required int y1,

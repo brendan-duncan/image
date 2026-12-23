@@ -4,8 +4,14 @@ import '../util/_without_palette.dart';
 import '../util/math_util.dart';
 import '../util/min_max.dart';
 
-/// Linearly normalize the colors of the image. All color values will be mapped
-/// to the range [min], [max] inclusive.
+/// Stretches channel values, including alpha, to the range between [min] and
+/// [max] in channel units. A constant input stays unchanged.
+///
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Uses the first frame to measure the input range.
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image normalize(Image src,
     {required num min,
     required num max,

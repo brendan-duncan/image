@@ -7,11 +7,21 @@ import '../image/image.dart';
 import '../util/_without_palette.dart';
 import '../util/math_util.dart';
 
-/// Apply a 3x3 convolution filter to the [src] image. [filter] should be a
-/// list of 9 numbers.
+/// Combines each pixel with its eight neighbors using the nine weights in
+/// [filter], in row order. Divides the RGB sums by a nonzero [div], then adds
+/// [offset]. Use a divisor equal to the sum of the weights for a
+/// brightness-preserving blur.
 ///
-/// The rgb channels will be divided by [div] and add [offset], allowing
-/// filters to normalize and offset the filtered pixel value.
+/// [amount] blends the original (0) with the full effect (1). The
+/// [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
+///
+/// ```dart
+/// final result = img.convolution(
+///     image, filter: [0, -1, 0, -1, 5, -1, 0, -1, 0]);
+/// ```
 Image convolution(Image src,
     {required List<num> filter,
     num div = 1.0,

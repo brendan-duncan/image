@@ -8,9 +8,16 @@ import '../util/_without_palette.dart';
 import '../util/math_util.dart';
 import '_frame_copy.dart';
 
-/// If [linearBlend] is true, the colors, taken as sRGB, are interpolated as
-/// linear light, which is slower but keeps fine bright details from
-/// darkening. It has no effect with [Interpolation.nearest].
+/// Stretches the image around ([centerX], [centerY]) in pixel coordinates. The
+/// default origin is the center of the frame.
+///
+/// [interpolation] selects how to sample between pixels. Enable [linearBlend]
+/// for linear-light sampling of sRGB colors with interpolating modes.
+///
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image stretchDistortion(Image src,
     {int? centerX,
     int? centerY,

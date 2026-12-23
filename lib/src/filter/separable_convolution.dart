@@ -9,7 +9,7 @@ import '../util/_without_palette.dart';
 import '_reflect_index.dart';
 import 'separable_kernel.dart';
 
-/// Apply a generic separable convolution filter the [src] image, using the
+/// Apply a separable convolution to the [src] image, using the
 /// given [kernel].
 ///
 /// gaussianBlur is an example of such a filter.
@@ -17,6 +17,14 @@ import 'separable_kernel.dart';
 /// If [linearBlend] is true, the colors, taken as sRGB, are filtered as linear
 /// light, which is slower but keeps bright details from fading into darker
 /// surroundings.
+///
+/// The horizontal pass uses a temporary image. The vertical pass writes the
+/// result back.
+///
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image separableConvolution(Image src,
     {required SeparableKernel kernel,
     bool linearBlend = false,

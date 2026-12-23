@@ -8,9 +8,17 @@ import '../util/_without_palette.dart';
 import '../util/math_util.dart';
 import '_frame_copy.dart';
 
-/// If [linearBlend] is true, the colors, taken as sRGB, are interpolated as
-/// linear light, which is slower but keeps fine bright details from
-/// darkening. It has no effect with [Interpolation.nearest].
+/// Magnifies or pinches a circular region around ([centerX], [centerY]). A
+/// positive [scale] bulges the center outward and a negative value pinches it.
+/// [radius] defaults to half the shorter side in pixels.
+///
+/// [interpolation] selects how to sample between pixels. Enable [linearBlend]
+/// for linear-light sampling of sRGB colors with interpolating modes.
+///
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
 Image bulgeDistortion(Image src,
     {int? centerX,
     int? centerY,

@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import '../image/image.dart';
 
-/// Convert a high dynamic range image to a low dynamic range image,
-/// with optional exposure control.
+/// Returns a new 8-bit image from the first HDR frame. By default, normalized
+/// color values are clamped to 0 through 1 before scaling to 8 bits.
+/// Supply [exposure] in stops to apply highlight compression and gamma
+/// correction. Each extra stop doubles the light before tone mapping.
 Image hdrToLdr(Image hdr, {num? exposure}) {
   num knee(num x, num f) => math.log(x * f + 1.0) / f;
 

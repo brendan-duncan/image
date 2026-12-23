@@ -5,7 +5,19 @@ import '../image/image.dart';
 import '../util/_without_palette.dart';
 import '../util/math_util.dart';
 
-/// Apply color halftone filter to the image.
+/// Simulates color printing with overlapping dot patterns. [angle] rotates the
+/// pattern in degrees around ([centerX], [centerY]). Increase the positive
+/// [size] for coarser dots.
+///
+/// [amount] blends the original (0) with the full effect (1). The
+/// [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
+///
+/// ```dart
+/// final result = img.colorHalftone(image, angle: 45, size: 4);
+/// ```
 Image colorHalftone(Image src,
     {num amount = 1,
     int? centerX,

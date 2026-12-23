@@ -7,12 +7,12 @@ import '../util/_circle_test.dart';
 import 'blend_mode.dart';
 import 'draw_pixel.dart';
 
-/// Draw and fill a circle into the [image] with a center of [x],[y]
-/// and the given [radius] and [color].
+/// Fills a circle centered at ([x], [y]) with [color]. [radius] is in pixels.
+/// Enable [antialias] to smooth its edge.
 ///
-/// If [linearBlend] is true, partly transparent and antialiased pixels are
-/// blended as linear light, the colors taken as sRGB, which is slower but
-/// keeps thin and soft edges from looking too dark.
+/// [blend] selects how colors combine. [linearBlend] blends sRGB in linear
+/// light. The [maskChannel] of [mask] controls local strength when blending.
+/// Modifies and returns [image].
 Image fillCircle(Image image,
     {required int x,
     required int y,

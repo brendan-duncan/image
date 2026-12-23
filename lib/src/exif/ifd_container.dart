@@ -33,8 +33,10 @@ class IfdContainer {
     return true;
   }
 
+  /// Checks for the directory named [key] without creating it.
   bool containsKey(String key) => directories.containsKey(key);
 
+  /// Removes all directories from this container.
   void clear() {
     directories.clear();
   }

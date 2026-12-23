@@ -2,7 +2,14 @@ import '../image/image.dart';
 import '../util/_circle_test.dart';
 import '_pixel_bytes.dart';
 
-/// Returns a cropped copy of [src].
+/// Returns a new crop of each frame from ([x], [y]) in pixels. The origin is
+/// clamped to the image. [width] and [height] are shortened at the right and
+/// bottom edges. Use [radius] for rounded corners and [antialias] to smooth
+/// them. Convert to RGBA first for transparent corners.
+///
+/// ```dart
+/// final crop = img.copyCrop(image, x: 0, y: 0, width: 16, height: 16);
+/// ```
 Image copyCrop(Image src,
     {required int x,
     required int y,

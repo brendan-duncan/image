@@ -119,6 +119,8 @@ class PixelUint16 extends Iterable<num> implements Pixel {
     return _index < image.data.length;
   }
 
+  /// Returns channel [ci] at this pixel, resolving the palette entry for
+  /// indexed images. Channel indices start at zero.
   num get(int ci) => palette != null
       ? palette!.get(data[_index], ci)
       : ci < numChannels

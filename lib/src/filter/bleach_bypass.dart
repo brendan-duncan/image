@@ -3,6 +3,18 @@ import '../image/image.dart';
 import '../util/_without_palette.dart';
 import '../util/math_util.dart';
 
+/// Gives colors a high-contrast, muted film look by blending each pixel with
+/// its brightness.
+///
+/// [amount] blends the original (0) with the full effect (1). The
+/// [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
+///
+/// ```dart
+/// final result = img.bleachBypass(image, amount: 0.6);
+/// ```
 Image bleachBypass(Image src,
     {num amount = 1, Image? mask, Channel maskChannel = Channel.luminance}) {
   const luminanceR = 0.2125;

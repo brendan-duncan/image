@@ -61,6 +61,9 @@ const formatMaxValue = <Format, int>{
   Format.float64: 1
 };
 
+/// Returns the minimum bytes per row for [width] pixels of [numChannels]
+/// channels each in [format]. Rows of 1-, 2- or 4-bit samples round up to a
+/// whole byte. For example, nine monochrome 1-bit pixels take two bytes.
 int getRowStride(int width, int numChannels, Format format) =>
     (format == Format.uint1)
         ? ((width * numChannels) / 8).ceil()
@@ -70,7 +73,9 @@ int getRowStride(int width, int numChannels, Format format) =>
                 ? ((width * numChannels) / 2).ceil()
                 : width * numChannels * formatSize[format]!;
 
-/// Convert a value from the [from] [Format] to the [to] Format.
+/// Rescales a channel [value] from [from] to [to]. Use integer samples for
+/// integer input formats. For example, 255 in [Format.uint8] becomes 1.0 in
+/// [Format.float32]. Reducing precision can discard low bits.
 num convertFormatValue(num value, Format from, Format to) {
   if (from == to) {
     return value;

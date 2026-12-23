@@ -4,12 +4,14 @@ import '../util/_linear_rgb.dart';
 import '../util/_without_palette.dart';
 import '../util/point.dart';
 
-/// Returns a copy of the [src] image, where the given rectangle
-/// has been mapped to the full image.
+/// Straightens a tilted rectangle by mapping [topLeft], [topRight],
+/// [bottomLeft] and [bottomRight] in source pixels to the four output corners.
 ///
-/// If [linearBlend] is true, the colors, taken as sRGB, are interpolated as
-/// linear light, which is slower but keeps fine bright details from
-/// darkening. It has no effect with [Interpolation.nearest].
+/// [interpolation] controls sampling. A supplied [toImage] sets the output
+/// dimensions and is modified and returned. Otherwise a new image is created.
+/// Sampling other than nearest expands palette frames to their colors.
+/// [linearBlend] interpolates sRGB in linear light when sampling other than
+/// nearest and the destination has no palette.
 Image copyRectify(Image src,
     {required Point topLeft,
     required Point topRight,

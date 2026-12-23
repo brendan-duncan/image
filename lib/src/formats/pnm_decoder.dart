@@ -193,6 +193,8 @@ class PnmDecoder extends Decoder {
     }
   }
 
+  /// Chooses an unsigned sample format for the header value [maxValue], using
+  /// up to 16 bits per channel.
   Format formatFromMaxValue(int maxValue) {
     if (maxValue > 255) {
       return Format.uint16;

@@ -9,24 +9,17 @@ import '../util/math_util.dart';
 import 'blend_mode.dart';
 import 'draw_pixel.dart';
 
-/// Composite the image [src] onto the image [dst].
+/// Draws the source rectangle at ([srcX], [srcY]) with size [srcW] by [srcH]
+/// into the rectangle at ([dstX], [dstY]) with size [dstW] by [dstH].
 ///
-/// In other words, drawImage will take an rectangular area from src of
-/// width [srcW] and height [srcH] at position ([srcX],[srcY]) and place it
-/// in a rectangular area of [dst] of width [dstW] and height [dstH] at
-/// position ([dstX],[dstY]).
+/// Scales [src] by nearest sampling. [center] overrides the destination origin
+/// using the source dimensions. Avoid overlapping regions when copying within
+/// an image. [blend] defaults to alpha compositing. [linearBlend] blends sRGB
+/// in linear light. [maskChannel] samples [mask] at destination coordinates,
+/// or source coordinates for direct copies.
 ///
-/// If the source and destination coordinates and width and heights differ,
-/// appropriate stretching or shrinking of the image fragment will be performed.
-/// The coordinates refer to the upper left corner. This function can be used to
-/// copy regions within the same image (if [dst] is the same as [src])
-/// but if the regions overlap the results will be unpredictable.
-///
-/// if [center] is true, the [src] will be centered in [dst].
-///
-/// If [linearBlend] is true, partly transparent pixels are blended as linear
-/// light, the colors taken as sRGB, which is slower but keeps thin and soft
-/// edges from looking too dark.
+/// Modifies and returns [dst] unless blending requires conversion from a
+/// palette, in which case the converted image is returned.
 Image compositeImage(Image dst, Image src,
     {int? dstX,
     int? dstY,

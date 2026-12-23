@@ -8,7 +8,18 @@ import '../util/_without_palette.dart';
 import '../util/math_util.dart';
 import '_rgb_lut.dart';
 
-/// Apply gamma scaling
+/// Adjusts midtone brightness by raising each normalized RGB channel to the
+/// power [gamma]. Try 0.8 to brighten or 1.2 to darken. A value of 1 preserves
+/// brightness. Alpha is unchanged.
+///
+/// The [maskChannel] of [mask] controls local strength from 0 to 1.
+///
+/// Updates all frames in place and returns the result. Palette inputs may
+/// return a converted image.
+///
+/// ```dart
+/// final result = img.gamma(image, gamma: 0.8);
+/// ```
 Image gamma(Image src,
     {required num gamma,
     Image? mask,

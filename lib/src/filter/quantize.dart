@@ -8,7 +8,20 @@ import 'dither_image.dart';
 
 enum QuantizeMethod { neuralNet, octree, binary }
 
-/// Quantize the number of colors in image to 256.
+/// Returns a new indexed image with a reduced palette from the first frame.
+/// The source remains unchanged.
+///
+/// [numberOfColors] sets the requested palette size (default 256). [method]
+/// selects the palette algorithm. Requests below four colors use an octree.
+/// The binary method uses black and white.
+///
+/// [dither] reduces color bands by distributing error or applying a pattern.
+/// [ditherScanOrder] overrides [ditherSerpentine] for error diffusion.
+/// [ditherStrength] scales only Bayer patterns.
+///
+/// ```dart
+/// final result = img.quantize(image, numberOfColors: 16);
+/// ```
 Image quantize(
   Image src, {
   int numberOfColors = 256,
