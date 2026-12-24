@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:image/image.dart';
 import 'package:test/test.dart';
@@ -83,6 +84,49 @@ void main() {
           ..createSync(recursive: true)
           ..writeAsBytesSync(ico3);
         expect(IcoDecoder().decodeImageLargest(ico3), isNotNull);
+      });
+
+      test('decode transparency mask', () {
+        // A 24 bit icon of 2x3 pixels, where only the top left one is
+        // transparent. The rows are stored from bottom to top, or from top to
+        // bottom if the height is negative.
+        Uint8List icon({required bool topDown}) {
+          final color = [
+            [1, 2, 3, 4, 5, 6, 0, 0], // top
+            [11, 12, 13, 14, 15, 16, 0, 0],
+            [21, 22, 23, 24, 25, 26, 0, 0], // bottom
+          ];
+          final mask = [
+            [0x80, 0, 0, 0],
+            [0, 0, 0, 0],
+            [0, 0, 0, 0],
+          ];
+          final height = ByteData(4)
+            ..setInt32(0, topDown ? -6 : 6, Endian.little);
+          final dib = [
+            40, 0, 0, 0, 2, 0, 0, 0, ...height.buffer.asUint8List(), //
+            1, 0, 24, 0, ...List.filled(24, 0),
+            for (final row in topDown ? color : color.reversed) ...row,
+            for (final row in topDown ? mask : mask.reversed) ...row,
+          ];
+          return Uint8List.fromList([
+            0, 0, 1, 0, 1, 0, //
+            2, 3, 0, 0, 1, 0, 24, 0, dib.length, 0, 0, 0, 22, 0, 0, 0,
+            ...dib,
+          ]);
+        }
+
+        for (final topDown in [false, true]) {
+          final image = decodeIco(icon(topDown: topDown))!;
+          expect([image.width, image.height], [2, 3]);
+          expect([
+            for (final p in image) [p.b, p.a]
+          ], [
+            [1, 0], [4, 255], //
+            [11, 255], [14, 255],
+            [21, 255], [24, 255],
+          ], reason: 'topDown: $topDown');
+        }
       });
 
       final dir = Directory('test/_data/ico');
