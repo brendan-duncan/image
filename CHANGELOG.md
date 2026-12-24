@@ -24,6 +24,10 @@
 * Fix `solarize` changing the alpha of images and letting it affect the colors, and ignoring the threshold for 1 channel images.
 * Fix `fillRect` drawing rectangles that are outside of the image, and misplacing the rounded corners of partly visible ones.
 * Fix antialiased `drawLine` ignoring the mask for 1 pixel lines, and the blend mode for thick steep lines.
+* Fix `drawLine` not drawing the visible part of thick lines that are off the edge of the image.
+* Fix the transparency mask of ICO images under 32 bits per pixel being applied upside down.
+* Fix `decodePng` losing the loop count of animated images.
+* Fix reading signed byte EXIF values.
 
 # 4.14.0
 
