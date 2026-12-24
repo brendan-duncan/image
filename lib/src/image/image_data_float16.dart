@@ -111,7 +111,4 @@ class ImageDataFloat16 extends ImageData {
 
   @override
   String toString() => 'ImageDataFloat16($width, $height, $numChannels)';
-
-  @override
-  void clear([Color? c]) {}
 }

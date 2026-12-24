@@ -111,7 +111,4 @@ class ImageDataInt16 extends ImageData {
 
   @override
   String toString() => 'ImageDataInt16($width, $height, $numChannels)';
-
-  @override
-  void clear([Color? c]) {}
 }

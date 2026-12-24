@@ -110,7 +110,4 @@ class ImageDataFloat64 extends ImageData {
 
   @override
   String toString() => 'ImageDataFloat64($width, $height, $numChannels)';
-
-  @override
-  void clear([Color? c]) {}
 }

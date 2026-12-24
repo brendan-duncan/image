@@ -188,5 +188,19 @@ abstract class ImageData extends Iterable<Pixel> {
 
   /// Set all of the pixels to the Color [c], or all values to 0 if [c] is not
   /// given.
-  void clear([Color? c]);
+  void clear([Color? c]) {
+    // On a palette image the color is left to set(), as for any pixel write.
+    final color = palette == null ? c?.convert(format: format) : c;
+    for (final p in this) {
+      if (color == null) {
+        p
+          ..r = 0
+          ..g = 0
+          ..b = 0
+          ..a = 0;
+      } else {
+        p.set(color);
+      }
+    }
+  }
 }
