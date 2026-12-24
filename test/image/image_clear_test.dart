@@ -31,6 +31,25 @@ void main() {
       }
     });
 
+    test('clear with a color without alpha is opaque in every format', () {
+      for (final format in Format.values) {
+        for (final nc in [2, 4]) {
+          final image =
+              Image(width: 3, height: 2, format: format, numChannels: nc);
+          final max = image.maxChannelValue;
+          final expected = nc == 2 ? [max, max] : [max, 0, 0, max];
+
+          final color = ColorRgb8(255, 0, 0);
+          for (final c in [color, color.convert(format: format)]) {
+            image.clear(c);
+            for (final p in image) {
+              expect(p, equals(expected), reason: '${format.name} $nc');
+            }
+          }
+        }
+      }
+    });
+
     test('fill writes the index of a low bit depth palette image', () {
       for (final format in [Format.uint1, Format.uint2, Format.uint4]) {
         final image =

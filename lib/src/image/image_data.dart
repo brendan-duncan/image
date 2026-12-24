@@ -190,7 +190,14 @@ abstract class ImageData extends Iterable<Pixel> {
   /// given.
   void clear([Color? c]) {
     // On a palette image the color is left to set(), as for any pixel write.
-    final color = palette == null ? c?.convert(format: format) : c;
+    // A 3 channel color is opaque, but alpha of most formats' colors is 0 if
+    // they don't have it, so alpha is added.
+    final color = palette == null
+        ? c?.convert(
+            format: format,
+            numChannels: c.length == 3 ? 4 : null,
+            alpha: maxChannelValue)
+        : c;
     for (final p in this) {
       if (color == null) {
         p
