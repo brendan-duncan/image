@@ -140,8 +140,8 @@ class IcoDecoder extends Decoder {
     final rowLength =
         (padding == 32 ? bmpInfo.width : bmpInfo.width + padding) ~/ 8;
 
-    // AND bitmask
-    for (var y = 0; y < bmpInfo.height; y++) {
+    // AND bitmask, its rows are in the same order as those of the colors.
+    for (var y = image.height - 1; y >= 0; --y) {
       final line = bmpInfo.readBottomUp ? y : image.height - 1 - y;
       final row = inp.readBytes(rowLength);
       final p = image.getPixel(0, line);
