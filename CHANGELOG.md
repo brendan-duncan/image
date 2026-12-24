@@ -11,7 +11,11 @@
 * Fix decoding compressed big endian TIFF images with over 8 bits per channel.
 * `encodeTiff` converts images under 8 bits per channel to 8 bits, except for grayscale and opaque palette images.
 * Fix `encodeBmp` writing 2 bit files that couldn't be decoded, and losing the gray or alpha of low bit depth and gray palette images.
+<<<<<<< HEAD
 * Fix `Image.clear` and `fill` doing nothing for formats other than `uint8` and `float32`.
+=======
+* Fix `convolution`, `smooth` and `emboss` darkening or washing out images that aren't 8 bits per channel.
+>>>>>>> 829e9ec9 (Fix convolution and emboss on images that aren't 8 bits per channel)
 * Fix `contrast` crashing or giving wrong colors on images that aren't 8 bits per channel.
 * Fix filters and drawing applying their effect more than once to grayscale+alpha images: setting `g` or `b` of a 2 channel pixel or color no longer changes its gray.
 * Fix `quantize` and `ditherImage` crashing or returning a black image for formats other than `uint8`.
