@@ -59,8 +59,7 @@ class TiffEncoder extends Encoder {
     // TODO: support encoding HDR images to TIFF.
     // TIFF palettes are RGB, so expand grayscale palettes to their colors.
     if (image.isHdrFormat ||
-        (image.hasPalette && image.numChannels < 3) ||
-        (image.bitsPerChannel < 8 && !keepsFormat)) {
+        ((image.hasPalette || image.bitsPerChannel < 8) && !keepsFormat)) {
       image = image.convert(format: Format.uint8);
     }
 

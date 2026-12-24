@@ -17,6 +17,7 @@
 * Fix `billboard`, `dotScreen`, `stretchDistortion`, `vignette` and `copyRectify` failing on images one pixel wide or tall.
 * Fix `histogramEqualization` and `histogramStretch` running out of memory on 32-bit images and crashing on negative values.
 * Fix filters and transforms losing the colors of 1, 2 and 4 bit palette images; the result has 8 bits per channel.
+* Fix `encodeTiff` losing the transparency of 8 bit palette images.
 * Fix `Pixel.getChannel` returning 0 for the green, blue and alpha of 1, 2 and 4 bit palette images, which affected masks.
 * Fix `encodeGif` and `NeuralQuantizer` giving wrong colors for small images.
 * Fix `encodeTiff` writing palette indices or wrong colors for 1 and 2 channel palette images.
