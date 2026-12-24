@@ -11,8 +11,8 @@ import 'decoder.dart';
 import 'image_format.dart';
 import 'tga/tga_info.dart';
 
-/// Decode a TGA image. This only supports the 24-bit and 32-bit uncompressed
-/// format.
+/// Decode a TGA image. This supports palette, RGB(A) and grayscale images,
+/// uncompressed or with RLE compression.
 class TgaDecoder extends Decoder {
   TgaInfo? info;
   late InputBuffer input;
@@ -96,6 +96,9 @@ class TgaDecoder extends Decoder {
       image = _decodeRle();
     } else if (info!.imageType == TgaImageType.palette) {
       image = _decodeRgb();
+    } else if (info!.imageType == TgaImageType.gray ||
+        info!.imageType == TgaImageType.grayRle) {
+      image = _decodeGray();
     }
 
     if (image == null) {
@@ -143,6 +146,44 @@ class TgaDecoder extends Decoder {
           ..setAlpha(i, a);
       }
     }
+  }
+
+  // Grayscale images have 8 bits per pixel, or 16 bits with an alpha channel.
+  Image? _decodeGray() {
+    final bpp = info!.pixelDepth;
+    if (bpp != 8 && bpp != 16) {
+      return null;
+    }
+
+    input.offset = info!.imageOffset;
+
+    final isRle = info!.imageType == TgaImageType.grayRle;
+    final hasAlpha = bpp == 16;
+    final image = Image(
+        width: info!.width,
+        height: info!.height,
+        numChannels: hasAlpha ? 2 : 1);
+
+    final w = image.width;
+    final numPixels = w * image.height;
+    var i = 0;
+    while (i < numPixels) {
+      // Uncompressed data is read like one packet of literal pixels.
+      final c = isRle ? input.readByte() : 0;
+      final count = isRle ? (c & 0x7f) + 1 : numPixels;
+      final isRun = (c & 0x80) != 0;
+      var l = 0;
+      var a = 255;
+      for (var j = 0; j < count && i < numPixels; ++j, ++i) {
+        if (j == 0 || !isRun) {
+          l = input.readByte();
+          a = hasAlpha ? input.readByte() : 255;
+        }
+        image.setPixelRgba(i % w, image.height - 1 - i ~/ w, l, l, l, a);
+      }
+    }
+
+    return image;
   }
 
   Image? _decodeRle() {
