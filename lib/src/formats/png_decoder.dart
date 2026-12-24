@@ -638,6 +638,8 @@ class PngDecoder extends Decoder {
       firstImage.addFrame(lastImage);
     }
 
+    firstImage?.loopCount = _info.repeat;
+
     return _addExif(firstImage);
   }
 
