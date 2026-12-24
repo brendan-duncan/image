@@ -102,6 +102,38 @@ void main() {
       }
     });
 
+    test('decodes 16-bit palettes', () {
+      const colors = [
+        [248, 0, 0],
+        [0, 248, 0],
+        [0, 0, 248],
+        [248, 128, 8],
+      ];
+      for (final isRle in [false, true]) {
+        final header = Uint8List(18)
+          ..[1] = 1
+          ..[2] = isRle ? 9 : 1
+          ..[5] = colors.length
+          ..[7] = 16
+          ..[12] = 4
+          ..[14] = 1
+          ..[16] = 8;
+        final image = decodeTga(Uint8List.fromList([
+          ...header,
+          ...[0x00, 0x7c], // red
+          ...[0xe0, 0x03], // green
+          ...[0x1f, 0x00], // blue
+          ...[0x01, 0x7e], // orange
+          if (isRle) 0x03, // 4 literal pixels
+          ...[3, 2, 1, 0],
+        ]))!;
+        for (final p in image) {
+          expect([p.r, p.g, p.b, p.a], [...colors[3 - p.x], 255],
+              reason: 'isRle=$isRle x=${p.x}');
+        }
+      }
+    });
+
     test('decodes grayscale and grayscale+alpha', () {
       // The gray and alpha of the pixels, from the bottom row to the top row.
       const pixels = [

@@ -120,12 +120,12 @@ class TgaDecoder extends Decoder {
   void _decodeColorMap(Uint8List colorMap, Palette palette) {
     final cm = InputBuffer(colorMap);
     if (info!.colorMapDepth == 16) {
-      final color = input.readUint16();
-      final r = (color & 0x7c00) >> 7;
-      final g = (color & 0x3e0) >> 2;
-      final b = (color & 0x1f) << 3;
-      final a = (color & 0x8000) != 0 ? 0 : 255;
       for (var i = 0; i < info!.colorMapLength; ++i) {
+        final color = cm.readUint16();
+        final r = (color & 0x7c00) >> 7;
+        final g = (color & 0x3e0) >> 2;
+        final b = (color & 0x1f) << 3;
+        final a = (color & 0x8000) != 0 ? 0 : 255;
         palette
           ..setRed(i, r)
           ..setGreen(i, g)
