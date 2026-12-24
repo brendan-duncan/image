@@ -377,8 +377,7 @@ class IfdValueSByte extends IfdValue {
   IfdValueSByte.list(List<int> value) : value = Int8List.fromList(value);
 
   IfdValueSByte.data(InputBuffer data, int count)
-      : value = Int8List.fromList(
-            Int8List.view(data.toUint8List().buffer, 0, count));
+      : value = Int8List.fromList(data.toUint8List(0, count));
 
   @override
   IfdValue clone() => IfdValueSByte.list(value);

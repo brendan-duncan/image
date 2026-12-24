@@ -96,5 +96,17 @@ void main() {
       expect(back.exifIfd[0xA002]!.toInt(), 3264);
       expect(back.exifIfd[0x9286]!.toData(), List.filled(10, 0x41));
     });
+    test('signed byte values are read from their own offset', () {
+      final image = Image(width: 4, height: 4);
+      image.exif.imageIfd[0x9999] = IfdValueSByte(-3);
+      image.exif.imageIfd[0x999a] = IfdValueSByte.list([1, -2, 3, -4, 5]);
+
+      for (final bytes in [encodeJpg(image), encodePng(image)]) {
+        final ifd = decodeImage(bytes)!.exif.imageIfd;
+        expect(ifd[0x9999]!.toInt(), -3);
+        expect([for (var i = 0; i < 5; i++) ifd[0x999a]!.toInt(i)],
+            [1, -2, 3, -4, 5]);
+      }
+    });
   });
 }
