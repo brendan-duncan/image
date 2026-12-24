@@ -111,7 +111,4 @@ class ImageDataUint32 extends ImageData {
 
   @override
   String toString() => 'ImageDataUint32($width, $height, $numChannels)';
-
-  @override
-  void clear([Color? c]) {}
 }

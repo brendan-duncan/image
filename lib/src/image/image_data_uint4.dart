@@ -130,7 +130,4 @@ class ImageDataUint4 extends ImageData {
 
   @override
   String toString() => 'ImageDataUint4($width, $height, $numChannels)';
-
-  @override
-  void clear([Color? c]) {}
 }
