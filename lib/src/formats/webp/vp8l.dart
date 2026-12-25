@@ -472,7 +472,7 @@ class VP8L {
 
     var currentRow = _lastRow;
     var numRows = lastRow - currentRow;
-    var inPtr = _ioWidth * currentRow;
+    var inPtr = webp.width * currentRow;
 
     while (numRows > 0) {
       final numRowsToProcess =
@@ -507,7 +507,7 @@ class VP8L {
       }*/
 
       numRows -= numRowsToProcess;
-      inPtr += numRowsToProcess * _ioWidth;
+      inPtr += numRowsToProcess * webp.width;
       currentRow += numRowsToProcess;
     }
 

@@ -62,6 +62,30 @@ void main() {
       }
     });
 
+    // Written by libwebp at method 6, which stores the alpha of these as
+    // palette indices, two to a pixel, under a predictor transform. The rows of
+    // such a plane are half as wide as the image. The last image is opaque from
+    // row 28 on, stored almost entirely as one copy, so its last 24 rows are
+    // processed at once.
+    for (final (w, h, opaqueFrom) in [
+      (40, 24, 24),
+      (120, 64, 64),
+      (24, 80, 28)
+    ]) {
+      test('packed alpha with a predictor, ${w}x$h', () {
+        final image = decodeWebP(
+            File('$path/alpha_packed_${w}x$h.webp').readAsBytesSync())!;
+        expect(image.width, equals(w));
+        expect(image.height, equals(h));
+        for (final p in image) {
+          final level =
+              p.y < opaqueFrom ? (p.x * 12 ~/ w + p.y * 12 ~/ h) % 12 : 11;
+          expect(p.a, equals((level * 255 / 11).round()),
+              reason: 'at ${p.x},${p.y}');
+        }
+      });
+    }
+
     const files = [
       'error2',
       'fig_sharp',
