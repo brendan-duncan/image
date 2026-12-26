@@ -311,6 +311,12 @@ class TiffImage {
   /// Decodes this page from [p] using its TIFF tags, including sample format,
   /// bit depth and strip or tile layout.
   Image decode(InputBuffer p) {
+    // Rows without any bytes would make decoding loop forever.
+    if (samplesPerPixel < 1 || bitsPerSample < 1) {
+      throw ImageException('Invalid TIFF with $samplesPerPixel samples of '
+          '$bitsPerSample bits');
+    }
+
     final isFloat = sampleFormat == TiffFormat.float;
     final isInt = sampleFormat == TiffFormat.int;
     final format = bitsPerSample == 1

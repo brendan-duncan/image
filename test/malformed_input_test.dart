@@ -390,6 +390,34 @@ void main() {
       }
     });
 
+    test('TIFF without samples', () {
+      for (final compression in [1, 5, 8]) {
+        final bytes = Uint8List(8 + 2 + 9 * 12 + 4 + 16);
+        final data = ByteData.sublistView(bytes)
+          ..setUint32(0, 0x49492a00)
+          ..setUint32(4, 8, Endian.little)
+          ..setUint16(8, 9, Endian.little);
+        for (final (i, (tag, value)) in [
+          (256, 4), // ImageWidth
+          (257, 4), // ImageLength
+          (258, 8), // BitsPerSample
+          (259, compression),
+          (262, 1), // PhotometricInterpretation
+          (273, 122), // StripOffsets
+          (277, 0), // SamplesPerPixel
+          (279, 16), // StripByteCounts
+          (317, 2), // Predictor
+        ].indexed) {
+          data
+            ..setUint16(10 + i * 12, tag, Endian.little)
+            ..setUint16(12 + i * 12, 4, Endian.little) // LONG
+            ..setUint32(14 + i * 12, 1, Endian.little)
+            ..setUint32(18 + i * 12, value, Endian.little);
+        }
+        expect(() => decodeTiff(bytes), _throwsImageException);
+      }
+    });
+
     test('TIFF tiles sharing data', () {
       final decoder = TiffDecoder(maxPixels: 1000);
       final throwsForData = throwsA(isA<ImageException>()
