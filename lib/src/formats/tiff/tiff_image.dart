@@ -1124,6 +1124,10 @@ class TiffImage {
     final sampleBytes = bitsPerSample >> 3;
     final rowSamples = tileWidth * samplesPerPixel;
     final rowBytes = rowSamples * sampleBytes;
+    // The loop below only ends if each row has bytes.
+    if (rowBytes < 1) {
+      throw ImageException('Invalid TIFF row size: $rowBytes');
+    }
     // The floating point predictor differences bytes, which it first groups
     // by their place in the sample, from the highest.
     final isFloat = predictor == 3;

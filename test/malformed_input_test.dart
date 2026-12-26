@@ -176,6 +176,36 @@ void main() {
     expect(decodeTiff(tiff), isNull);
   });
 
+  test('TIFF with a predictor and no samples per pixel', () {
+    final tiff = encodeTiff(Image(width: 2, height: 2));
+    final endian = tiff[0] == 0x4d ? Endian.big : Endian.little;
+    final data = ByteData.sublistView(tiff);
+    final ifd = data.getUint32(4, endian);
+    for (final predictor in [2, 3]) {
+      var patched = 0;
+      for (var i = 0; i < data.getUint16(ifd, endian); ++i) {
+        final entry = ifd + 2 + i * 12;
+        final tag = data.getUint16(entry, endian);
+        patched += const [259, 277, 317, 339].contains(tag) ? 1 : 0;
+        if (tag == 259) {
+          data.setUint16(entry + 8, 5, endian); // LZW
+        } else if (tag == 277) {
+          data.setUint16(entry + 8, 0, endian); // SamplesPerPixel
+        } else if (tag == 317 || tag == 339) {
+          // SampleFormat has its default value, so Predictor can replace it.
+          data
+            ..setUint16(entry, 317, endian)
+            ..setUint16(entry + 8, predictor, endian);
+        }
+      }
+      expect(patched, equals(3));
+      expect(
+          () => decodeTiff(tiff),
+          throwsA(isA<ImageException>()
+              .having((e) => e.message, 'message', contains('row size'))));
+    }
+  });
+
   test('commands run in an isolate complete when they throw', () async {
     Command failing() => Command()
       ..createImage(width: 1, height: 1)
