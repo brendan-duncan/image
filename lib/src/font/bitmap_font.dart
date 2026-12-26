@@ -1,6 +1,9 @@
+import 'dart:math' show min;
+
 import 'package:archive/archive.dart';
 
 import '../formats/_max_pixels.dart';
+import '../formats/decoder.dart';
 import '../formats/png_decoder.dart';
 import '../image/image.dart';
 import '../util/_cast.dart';
@@ -104,6 +107,10 @@ class BitmapFont {
     // The page ids declared by the font, to detect duplicates. [fontPages]
     // may already hold a page supplied by the caller for a declared id.
     final pageIds = <int>{};
+    // Pages can use the same file.
+    final files = <String, Image?>{};
+    final pageBudget =
+        PixelBudget(Decoder.defaultMaxPixels, what: 'Font pages');
 
     for (var c in font.children) {
       final name = c.name;
@@ -188,7 +195,9 @@ class BitmapFont {
             throw ImageException('Duplicate font page id found: $id.');
           }
 
-          if (arc != null) {
+          if (files.containsKey(filename)) {
+            fontPages[id] = files[filename];
+          } else if (arc != null) {
             final imageFile = _findFile(arc, filename);
             if (imageFile == null) {
               throw ImageException('Font zip missing font page image '
@@ -196,10 +205,13 @@ class BitmapFont {
             }
 
             _checkSize(imageFile);
-            final image =
-                PngDecoder().decode(castToUint8List(imageFile.content));
+            final bytes = castToUint8List(imageFile.content);
+            final info = PngDecoder().startDecode(bytes);
+            if (info != null) {
+              pageBudget.add(info.width, info.height);
+            }
 
-            fontPages[id] = image;
+            fontPages[id] = files[filename!] = PngDecoder().decode(bytes);
           }
         }
       } else if (name == 'kernings') {
@@ -255,6 +267,9 @@ class BitmapFont {
               id, w, h, xoffset, yoffset, xadvance, page, chnl);
 
           characters[id] = ch;
+          if (w == 0 || h == 0) {
+            continue;
+          }
 
           final x1 = x.clamp(0, fontImage.width);
           final y1 = y.clamp(0, fontImage.height);
@@ -533,8 +548,10 @@ class _XmlFntParser {
         i++;
         continue;
       }
-      final end = s.indexOf(';', i);
-      if (end == -1) {
+      // Entities are short, so don't search all of the text for each one.
+      final length = s.substring(i, min(i + 12, s.length)).indexOf(';');
+      final end = i + length;
+      if (length == -1) {
         sb.write(s[i]);
         i++;
         continue;

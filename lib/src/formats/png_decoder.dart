@@ -29,6 +29,8 @@ import 'png/png_info.dart';
 /// Decode a PNG encoded image.
 class PngDecoder extends Decoder {
   final _info = InternalPngInfo();
+  // The text of the image, that its frames share.
+  Map<String, String>? _textData;
 
   /// The maximum number of pixels (width * height) of the image, and of all
   /// the frames of a full animation decode. Larger images throw an
@@ -75,6 +77,8 @@ class PngDecoder extends Decoder {
       }
     }
 
+    _textData = null;
+    var hasHeader = false;
     while (true) {
       final inputPos = _input.position;
       var chunkSize = _input.readUint32();
@@ -103,6 +107,11 @@ class PngDecoder extends Decoder {
           _input.skip(4); // CRC
           break;
         case 'IHDR':
+          // The frames and the limits use the size of the first one.
+          if (hasHeader) {
+            throw ImageException('PNG with more than one IHDR chunk');
+          }
+          hasHeader = true;
           final hdr = InputBuffer.from(_input.readBytes(chunkSize));
           final Uint8List hdrBytes = hdr.toUint8List();
           _info.width = hdr.readUint32();
@@ -261,7 +270,9 @@ class PngDecoder extends Decoder {
             final g = _info.palette![p3 + 1]!;
             final b = _info.palette![p3 + 2]!;
             if (_info.transparency != null) {
-              final isTransparent = _info.transparency!.contains(paletteIndex);
+              final t = _info.transparency!;
+              final isTransparent =
+                  paletteIndex < t.length && t[paletteIndex] == 0;
               _info.backgroundColor =
                   ColorRgba8(r, g, b, isTransparent ? 0 : 255);
             } else {
@@ -429,7 +440,7 @@ class PngDecoder extends Decoder {
     if (_info.colorType == PngColorType.indexed) {
       if (_info.palette != null) {
         final p = _info.palette!;
-        final numColors = p.length ~/ 3;
+        final numColors = min(p.length ~/ 3, 256);
         final t = _info.transparency;
         final tl = t != null ? t.length : 0;
         final nc = t != null ? 4 : 3;
@@ -451,7 +462,7 @@ class PngDecoder extends Decoder {
         palette == null &&
         _info.bits <= 8) {
       final t = _info.transparency!;
-      final nt = t.length;
+      final nt = min(t.length, 512);
       final numColors = 1 << _info.bits;
       palette = PaletteUint8(numColors, 4);
       // palette color are 8-bit, so convert the grayscale bit value to the
@@ -547,7 +558,7 @@ class PngDecoder extends Decoder {
     }
 
     if (_info.textData.isNotEmpty) {
-      image.addTextData(_info.textData);
+      image.textData = _textData ??= Map<String, String>.from(_info.textData);
     }
 
     return image;
@@ -601,7 +612,7 @@ class PngDecoder extends Decoder {
         continue;
       }
 
-      lastImage = Image.from(firstImage.getFrame(i - 1));
+      lastImage = Image.frameFrom(firstImage.getFrame(i - 1));
 
       final dispose = prevFrame.dispose;
       if (dispose == PngDisposeMode.background) {

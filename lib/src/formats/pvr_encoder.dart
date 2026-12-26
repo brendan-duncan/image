@@ -112,7 +112,7 @@ class PvrEncoder extends Encoder {
 
     for (var y = 0; y < blocks; ++y) {
       for (var x = 0; x < blocks; ++x) {
-        final cbb = _calculateBoundingBoxRgb(bitmap, x, y);
+        final cbb = _calculateBoundingBoxRgb(bitmap, x * 4, y * 4);
         packet
           ..setBlock(x, y)
           ..usePunchthroughAlpha = false

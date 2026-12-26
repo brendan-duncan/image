@@ -94,7 +94,7 @@ class PvrPacket {
     final g = PvrBitUtility.bitScale8To5Ceil[c.g];
     final b = PvrBitUtility.bitScale8To5Ceil[c.b];
     colorB = r << 10 | g << 5 | b;
-    colorBIsOpaque = false;
+    colorBIsOpaque = true;
   }
 
   void setColorRgbaB(PvrColorRgba c) {

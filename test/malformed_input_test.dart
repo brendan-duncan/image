@@ -32,6 +32,56 @@ Uint8List _jpegWithExif(List<int> tiff) {
   ]);
 }
 
+/// A TIFF whose pages are a row or column of [numTiles] tiles that share
+/// [dataLength] bytes of data.
+Uint8List _tiledTiff(int pages, int numTiles, int tileWidth, int tileHeight,
+    {int compression = 1, int dataLength = 1, int byteCount = -1}) {
+  if (byteCount < 0) {
+    byteCount = dataLength;
+  }
+  final wide = tileWidth > tileHeight;
+  final size = 8 + pages * (114 + numTiles * 8);
+  final bytes = Uint8List(size + dataLength)
+    ..fillRange(size, size + dataLength, 0x80); // PackBits without output
+  final data = ByteData.sublistView(bytes)
+    ..setUint32(0, 0x49492a00)
+    ..setUint32(4, 8, Endian.little);
+  var offset = 8;
+  for (var i = 0; i < pages; ++i) {
+    final lists = offset + 114;
+    final next = lists + numTiles * 8;
+    data.setUint16(offset, 9, Endian.little);
+    offset += 2;
+    for (final (tag, count, value) in [
+      (256, 1, wide ? 1 : numTiles), // ImageWidth
+      (257, 1, wide ? numTiles : 1), // ImageLength
+      (258, 1, 8), // BitsPerSample
+      (259, 1, compression),
+      (262, 1, 1), // PhotometricInterpretation
+      (322, 1, tileWidth),
+      (323, 1, tileHeight),
+      (324, numTiles, numTiles == 1 ? size : lists), // TileOffsets
+      // TileByteCounts
+      (325, numTiles, numTiles == 1 ? byteCount : lists + numTiles * 4),
+    ]) {
+      data
+        ..setUint16(offset, tag, Endian.little)
+        ..setUint16(offset + 2, 4, Endian.little) // LONG
+        ..setUint32(offset + 4, count, Endian.little)
+        ..setUint32(offset + 8, value, Endian.little);
+      offset += 12;
+    }
+    data.setUint32(offset, i + 1 < pages ? next : 0, Endian.little);
+    for (var t = 0; t < numTiles; ++t) {
+      data
+        ..setUint32(lists + t * 4, size, Endian.little)
+        ..setUint32(lists + (numTiles + t) * 4, byteCount, Endian.little);
+    }
+    offset = next;
+  }
+  return bytes;
+}
+
 void main() {
   group('malformed input', () {
     test('EXIF IFDs that form a cycle', () {
@@ -133,6 +183,37 @@ void main() {
         }
       }
     }
+  });
+
+  test('TIFF data past the end of a view', () {
+    // The strip is Deflate data, without the bytes that it announces. They are
+    // in the buffer, after the end of the file.
+    const data = [0x78, 0x01, 0, 100, 0, 0x9b, 0xff]; // a block of 100 bytes
+    final tags = [
+      (256, 10), // ImageWidth
+      (257, 1), // ImageLength
+      (258, 8), // BitsPerSample
+      (259, 8), // Compression
+      (262, 1), // PhotometricInterpretation
+      (273, 98), // StripOffsets
+      (279, data.length + 100), // StripByteCounts
+    ];
+    final buffer = Uint8List(98 + data.length + 100)..setAll(98, data);
+    final out = ByteData.sublistView(buffer)
+      ..setUint32(0, 0x49492a00)
+      ..setUint32(4, 8, Endian.little)
+      ..setUint16(8, tags.length, Endian.little);
+    for (final (i, (tag, value)) in tags.indexed) {
+      out
+        ..setUint16(10 + i * 12, tag, Endian.little)
+        ..setUint16(12 + i * 12, 4, Endian.little) // LONG
+        ..setUint32(14 + i * 12, 1, Endian.little)
+        ..setUint32(18 + i * 12, value, Endian.little);
+    }
+    expect(decodeTiff(buffer), isNotNull);
+    final file = Uint8List.sublistView(buffer, 0, 98 + data.length);
+    expect(() => decodeTiff(file), _throwsImageException);
+    expect(() => decodeTiff(Uint8List.fromList(file)), _throwsImageException);
   });
 
   test('PVR files are detected', () {
@@ -286,6 +367,161 @@ void main() {
         expect(() => decoder.decode(bytes), _throwsImageException,
             reason: e.key);
       }
+    });
+
+    test('TIFF tiles larger than the image', () {
+      final decoder = TiffDecoder(maxPixels: 1000);
+      final throwsForTiles = throwsA(isA<ImageException>()
+          .having((e) => e.message, 'message', contains('TIFF tiles')));
+      for (final (width, height) in [(1000, 1), (1, 1000)]) {
+        Uint8List tiff(int pages, int numTiles) =>
+            _tiledTiff(pages, numTiles, width, height);
+        expect(decoder.decode(tiff(1, 4)), isNotNull);
+        expect(() => decoder.decode(tiff(1, 5)), throwsForTiles);
+        expect(() => decoder.decode(tiff(1, 5), frame: 0), throwsForTiles);
+        // The tiles of all the pages count.
+        expect(decoder.decode(tiff(4, 1))?.numFrames, equals(4));
+        expect(() => decoder.decode(tiff(5, 1)), throwsForTiles);
+      }
+      for (final maxPixels in [0, 1 << 32]) {
+        expect(
+            TiffDecoder(maxPixels: maxPixels).decode(_tiledTiff(3, 3, 1000, 1)),
+            isNotNull);
+      }
+    });
+
+    test('TIFF without samples', () {
+      for (final compression in [1, 5, 8]) {
+        final bytes = Uint8List(8 + 2 + 9 * 12 + 4 + 16);
+        final data = ByteData.sublistView(bytes)
+          ..setUint32(0, 0x49492a00)
+          ..setUint32(4, 8, Endian.little)
+          ..setUint16(8, 9, Endian.little);
+        for (final (i, (tag, value)) in [
+          (256, 4), // ImageWidth
+          (257, 4), // ImageLength
+          (258, 8), // BitsPerSample
+          (259, compression),
+          (262, 1), // PhotometricInterpretation
+          (273, 122), // StripOffsets
+          (277, 0), // SamplesPerPixel
+          (279, 16), // StripByteCounts
+          (317, 2), // Predictor
+        ].indexed) {
+          data
+            ..setUint16(10 + i * 12, tag, Endian.little)
+            ..setUint16(12 + i * 12, 4, Endian.little) // LONG
+            ..setUint32(14 + i * 12, 1, Endian.little)
+            ..setUint32(18 + i * 12, value, Endian.little);
+        }
+        expect(() => decodeTiff(bytes), _throwsImageException);
+      }
+    });
+
+    test('TIFF tiles sharing data', () {
+      final decoder = TiffDecoder(maxPixels: 1000);
+      final throwsForData = throwsA(isA<ImageException>()
+          .having((e) => e.message, 'message', contains('too much data')));
+      Uint8List tiff(int pages, int numTiles) =>
+          _tiledTiff(pages, numTiles, 1, 1,
+              compression: 32773, dataLength: 1000);
+      expect(decoder.decode(tiff(1, 2)), isNotNull);
+      expect(() => decoder.decode(tiff(1, 4)), throwsForData);
+      expect(decoder.decode(tiff(2, 1))?.numFrames, equals(2));
+      expect(() => decoder.decode(tiff(4, 1)), throwsForData);
+    });
+
+    test('TIFF pages sharing tag values', () {
+      // Each page has its own tags, but they all use the same list of values.
+      const pages = 100;
+      const numValues = 60000;
+      const lists = 8 + pages * 78;
+      final bytes = Uint8List(lists + numValues)
+        ..fillRange(lists, lists + numValues, 1);
+      final data = ByteData.sublistView(bytes)
+        ..setUint32(0, 0x49492a00)
+        ..setUint32(4, 8, Endian.little);
+      for (var i = 0; i < pages; ++i) {
+        var offset = 8 + i * 78;
+        data.setUint16(offset, 6, Endian.little);
+        offset += 2;
+        for (final (tag, type, count, value) in [
+          (256, 4, 1, 1), // ImageWidth
+          (257, 4, 1, 1), // ImageLength
+          (322, 4, 1, 1), // TileWidth
+          (323, 4, 1, 1), // TileLength
+          (324, 1, numValues, lists), // TileOffsets
+          (325, 1, numValues, lists), // TileByteCounts
+        ]) {
+          data
+            ..setUint16(offset, tag, Endian.little)
+            ..setUint16(offset + 2, type, Endian.little)
+            ..setUint32(offset + 4, count, Endian.little)
+            ..setUint32(offset + 8, value, Endian.little);
+          offset += 12;
+        }
+        data.setUint32(offset, i + 1 < pages ? offset + 4 : 0, Endian.little);
+      }
+      expect(
+          () => TiffDecoder().startDecode(bytes),
+          throwsA(isA<ImageException>()
+              .having((e) => e.message, 'message', contains('tag data'))));
+    });
+
+    test('TIFF fax line with many empty runs', () {
+      // Both lines have only empty runs after the first ones, so no changing
+      // element of the first line is past the position in the second one.
+      const length = 400000;
+      const width = 400000;
+      const start = 8 + 2 + 9 * 12 + 4;
+      final bytes = Uint8List(start + length);
+      var bit = 0;
+      void put(String code) {
+        for (var i = 0; i < code.length && bit < length * 8; ++i, ++bit) {
+          if (code[i] == '1') {
+            bytes[start + (bit >> 3)] |= 0x80 >> (bit & 7);
+          }
+        }
+      }
+
+      put('001' '000111' '010'); // Horizontal: white 1, black 1
+      for (var i = 0; i < 70000; ++i) {
+        put('001' '00110101' '0000110111'); // white 0, black 0
+      }
+      put('0001'); // Pass, to the end of the line
+      put('1'); // Vertical: black from 1
+      put('001' '010' '00110101'); // black 1, white 0: black from 2
+      while (bit < length * 8) {
+        put('001' '0000110111' '00110101'); // black 0, white 0
+      }
+      final data = ByteData.sublistView(bytes)
+        ..setUint32(0, 0x49492a00)
+        ..setUint32(4, 8, Endian.little)
+        ..setUint16(8, 9, Endian.little);
+      for (final (i, (tag, value)) in [
+        (256, width), // ImageWidth
+        (257, 2), // ImageLength
+        (258, 1), // BitsPerSample
+        (259, 4), // Compression: Group 4 fax
+        (262, 1), // PhotometricInterpretation
+        (322, width), // TileWidth
+        (323, 2), // TileLength
+        (324, start), // TileOffsets
+        (325, length), // TileByteCounts
+      ].indexed) {
+        data
+          ..setUint16(10 + i * 12, tag, Endian.little)
+          ..setUint16(12 + i * 12, 4, Endian.little) // LONG
+          ..setUint32(14 + i * 12, 1, Endian.little)
+          ..setUint32(18 + i * 12, value, Endian.little);
+      }
+      final watch = Stopwatch()..start();
+      expect(decodeTiff(bytes)?.width, equals(width));
+      expect(watch.elapsedMilliseconds, lessThan(3000));
+
+      // A tile that isn't in the file is left empty.
+      data.setUint32(18 + 7 * 12, bytes.length + 10, Endian.little);
+      expect(decodeTiff(bytes)?.width, equals(width));
     });
 
     test('Decoder.defaultMaxPixels', () {

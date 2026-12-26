@@ -1,3 +1,4 @@
+import 'dart:math' show min;
 import 'dart:typed_data';
 
 import '../../exif/exif_data.dart';
@@ -451,13 +452,13 @@ class VP8L {
     // call to ReadSymbol() for red/blue/alpha channels.
     for (var i = 0; i < _numHtreeGroups; ++i) {
       final htrees = _htreeGroups[i].htrees;
-      if (htrees[_red][0].bits > 0) {
+      if (htrees[_red].bits(0) > 0) {
         return false;
       }
-      if (htrees[_blue][0].bits > 0) {
+      if (htrees[_blue].bits(0) > 0) {
         return false;
       }
-      if (htrees[_alpha][0].bits > 0) {
+      if (htrees[_alpha].bits(0) > 0) {
         return false;
       }
     }
@@ -792,8 +793,7 @@ class VP8L {
     var currentEnd = end;
     do {
       currentEnd -= step;
-      table[key + currentEnd].bits = bits;
-      table[key + currentEnd].value = value;
+      table.set(key + currentEnd, bits, value);
     } while (currentEnd > 0);
   }
 
@@ -931,8 +931,7 @@ class VP8L {
             if (rootTable != null) {
               final bits = (tableBits + rootBits) & 0xff;
               final value = tableOffset - low;
-              rootTable[low].bits = bits;
-              rootTable[low].value = value;
+              rootTable.set(low, bits, value);
             }
           }
           if (rootTable != null) {
@@ -1032,10 +1031,10 @@ class VP8L {
       }
 
       br.fillBitWindow();
-      final p =
-          tables.currentSegment!.start![br.prefetchBits() & _lengthsTableMask];
-      br.bitPos += p.bits;
-      final codeLen = p.value;
+      final codes = tables.currentSegment!.start!;
+      final index = br.prefetchBits() & _lengthsTableMask;
+      br.bitPos += codes.bits(index);
+      final codeLen = codes.value(index);
 
       if (codeLen < _codeLengthLiterals) {
         codeLengths[symbol++] = codeLen;
@@ -1138,31 +1137,33 @@ class VP8L {
 
   static const _literalMap = <int>[0, 1, 1, 1, 0];
 
-  int _accumulateHCode(HuffmanCode hcode, int shift, HuffmanCode32 huff) {
+  int _accumulateHCode(
+      HuffmanCodeList hcodes, int index, int shift, HuffmanCode32 huff) {
+    final bits = hcodes.bits(index);
     huff
-      ..bits += hcode.bits
-      ..value |= hcode.value << shift;
+      ..bits += bits
+      ..value |= hcodes.value(index) << shift;
     //assert(huff->bits <= HUFFMAN_TABLE_BITS);
-    return hcode.bits;
+    return bits;
   }
 
   void _buildPackedTable(HTreeGroup htreeGroup) {
     for (var code = 0; code < huffmanPackedTableSize; ++code) {
       var bits = code;
       final huff = htreeGroup.packedTable[bits];
-      final hcode = htreeGroup.htrees[_green][bits];
-      if (hcode.value >= _numLiteralCodes) {
+      final green = htreeGroup.htrees[_green];
+      if (green.value(bits) >= _numLiteralCodes) {
         huff
-          ..bits = hcode.bits + _bitsSpecialMarker
-          ..value = hcode.value;
+          ..bits = green.bits(bits) + _bitsSpecialMarker
+          ..value = green.value(bits);
       } else {
         huff
           ..bits = 0
           ..value = 0;
-        bits >>= _accumulateHCode(hcode, 8, huff);
-        bits >>= _accumulateHCode(htreeGroup.htrees[_red][bits], 16, huff);
-        bits >>= _accumulateHCode(htreeGroup.htrees[_blue][bits], 0, huff);
-        bits >>= _accumulateHCode(htreeGroup.htrees[_alpha][bits], 24, huff);
+        bits >>= _accumulateHCode(green, bits, 8, huff);
+        bits >>= _accumulateHCode(htreeGroup.htrees[_red], bits, 16, huff);
+        bits >>= _accumulateHCode(htreeGroup.htrees[_blue], bits, 0, huff);
+        bits >>= _accumulateHCode(htreeGroup.htrees[_alpha], bits, 24, huff);
       }
     }
   }
@@ -1182,7 +1183,9 @@ class VP8L {
         numHtreeGroups, (_) => HTreeGroup(),
         growable: false);
 
-    _huffmanTables = HuffmanTables(numHtreeGroups * tableSize);
+    // More is allocated as the groups are read, so data that ends early can't
+    // allocate the tables of all of them.
+    _huffmanTables = HuffmanTables(min(numHtreeGroups, 16) * tableSize);
 
     for (var i = 0; i < numHtreeGroupsMax; ++i) {
       if (mapping != null && mapping[i] == -1) {
@@ -1215,9 +1218,9 @@ class VP8L {
             return null;
           }
           if (isTrivialLiteral && _literalMap[j] == 1) {
-            isTrivialLiteral = (htrees[j][0].bits == 0);
+            isTrivialLiteral = (htrees[j].bits(0) == 0);
           }
-          totalSize += htrees[j][0].bits;
+          totalSize += htrees[j].bits(0);
           _huffmanTables!.currentSegment!.currentOffset += size;
           _huffmanTables!.currentSegment!.currentTable = HuffmanCodeList.from(
               _huffmanTables!.currentSegment!.currentTable!, size);
@@ -1237,15 +1240,15 @@ class VP8L {
           ..isTrivialLiteral = isTrivialLiteral
           ..isTrivialCode = false;
         if (isTrivialLiteral) {
-          final red = htrees[_red][0].value;
-          final blue = htrees[_blue][0].value;
-          final alpha = htrees[_alpha][0].value;
+          final red = htrees[_red].value(0);
+          final blue = htrees[_blue].value(0);
+          final alpha = htrees[_alpha].value(0);
           htreeGroup.literalArb = (alpha << 24) | (red << 16) | blue;
           // Trivial means the one green symbol is a literal.
-          if (totalSize == 0 && htrees[_green][0].value < _numLiteralCodes) {
+          if (totalSize == 0 && htrees[_green].value(0) < _numLiteralCodes) {
             htreeGroup
               ..isTrivialCode = true
-              ..literalArb |= htrees[_green][0].value << 8;
+              ..literalArb |= htrees[_green].value(0) << 8;
           }
         }
         htreeGroup.usePackedTable =

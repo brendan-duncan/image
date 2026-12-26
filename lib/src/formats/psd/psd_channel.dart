@@ -62,6 +62,9 @@ class PsdChannel {
   }
 
   Uint16List _readLineLengths(InputBuffer input, int height) {
+    if (height * 2 > input.length) {
+      throw ImageException('Truncated PSD channel');
+    }
     final lineLengths = Uint16List(height);
     for (var i = 0; i < height; ++i) {
       lineLengths[i] = input.readUint16();

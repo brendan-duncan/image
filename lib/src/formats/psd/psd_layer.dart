@@ -176,7 +176,7 @@ class PsdLayer {
             ..readUint16();
           final numFx = data.readUint16();
 
-          for (var j = 0; j < numFx; ++j) {
+          for (var j = 0; j < numFx && data.length >= 12; ++j) {
             /*var tag =*/ data.readString(4); // 8BIM
             final fxTag = data.readString(4);
             final size = data.readUint32();

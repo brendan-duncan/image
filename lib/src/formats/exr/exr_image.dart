@@ -134,6 +134,13 @@ class ExrImage implements DecodeInfo {
     }
   }
 
+  // The offsets of malformed files can all point to the same data.
+  static void _checkDataSize(int totalSize, InputBuffer input) {
+    if (totalSize > input.buffer.length) {
+      throw ImageException('EXR chunks share their data');
+    }
+  }
+
   void _readTiledPart(InternalExrPart part, InputBuffer input) {
     final multiPart = _isMultiPart;
     final framebuffer = part.framebuffer!;
@@ -142,6 +149,7 @@ class ExrImage implements DecodeInfo {
     //Uint32List fbi = Uint32List(part.channels.length);
 
     final imgData = InputBuffer.from(input);
+    var totalSize = 0;
     for (var ly = 0, l = 0; ly < part.numYLevels!; ++ly) {
       for (var lx = 0; lx < part.numXLevels!; ++lx, ++l) {
         for (var ty = 0, oi = 0; ty < part.numYTiles![ly]!; ++ty) {
@@ -167,6 +175,8 @@ class ExrImage implements DecodeInfo {
               ..readUint32(); // levelY
             final dataSize = imgData.readUint32();
             final data = imgData.readBytes(dataSize);
+            totalSize += data.length;
+            _checkDataSize(totalSize, input);
 
             var ty = tileY * part.tileHeight!;
             final tx = tileX * part.tileWidth!;
@@ -249,6 +259,7 @@ class ExrImage implements DecodeInfo {
     var yy = 0;
 
     final imgData = InputBuffer.from(input);
+    var totalSize = 0;
     for (var offset in offsets) {
       imgData.offset = offset;
 
@@ -262,6 +273,8 @@ class ExrImage implements DecodeInfo {
       imgData.readInt32(); // y
       final dataSize = imgData.readInt32();
       final data = imgData.readBytes(dataSize);
+      totalSize += data.length;
+      _checkDataSize(totalSize, input);
 
       InputBuffer uncompressedData;
       if (compressor != null) {

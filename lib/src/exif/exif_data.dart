@@ -1,5 +1,7 @@
+import 'dart:math' show min;
 import 'dart:typed_data';
 
+import '../util/image_exception.dart';
 import '../util/input_buffer.dart';
 import '../util/output_buffer.dart';
 import 'exif_tag.dart';
@@ -307,10 +309,11 @@ class ExifData extends IfdContainer {
   }
 
   // Limits that protect against malformed data: the number of IFDs read, and
-  // the total size of the entry values read.
+  // the total size of the entries and their values. They can overlap in the
+  // data, so the size is also limited by that of the data.
   static const _maxIfds = 64;
   static const _maxValueBytes = 16 * 1024 * 1024;
-  int _valueBytes = 0;
+  int _remainingBytes = 0;
 
   /// Parses directories and thumbnail data starting at the TIFF header in
   /// [block]. Advances the input and may skip malformed entries. Inspect the
@@ -343,7 +346,7 @@ class ExifData extends IfdContainer {
     }
 
     int ifdOffset = block.readUint32();
-    _valueBytes = 0;
+    _remainingBytes = min(_maxValueBytes, 2 * (block.end - blockOffset) + 1024);
 
     // IFD blocks. Malformed data can make the chain of IFDs loop, so each
     // IFD is read once, and the number of them is limited.
@@ -396,6 +399,9 @@ class ExifData extends IfdContainer {
             block.offset = blockOffset + ifdOffset;
             final directory = IfdDirectory();
             final numEntries = block.readUint16();
+            if (numEntries * 12 > block.length) {
+              continue;
+            }
             final dir = List<_ExifEntry>.generate(
                 numEntries, (i) => _readEntry(block, blockOffset));
 
@@ -441,6 +447,10 @@ class ExifData extends IfdContainer {
   }
 
   _ExifEntry _readEntry(InputBuffer block, int blockOffset) {
+    _remainingBytes -= 12;
+    if (_remainingBytes < 0) {
+      throw ImageException('EXIF entries share too much data');
+    }
     final tag = block.readUint16();
     final format = block.readUint16();
     final count = block.readUint32();
@@ -455,12 +465,12 @@ class ExifData extends IfdContainer {
     final fsize = ifdValueTypeSize[format];
     final size = count * fsize;
 
-    // Many entries can refer to the same data, so the total read is limited.
-    if (_valueBytes + size > _maxValueBytes) {
+    final endOffset = block.offset + 4;
+
+    if (size > _remainingBytes) {
+      block.offset = endOffset;
       return entry;
     }
-
-    final endOffset = block.offset + 4;
 
     if (size > 4) {
       final fieldOffset = block.readUint32();
@@ -472,7 +482,7 @@ class ExifData extends IfdContainer {
     }
 
     final data = block.readBytes(size);
-    _valueBytes += size;
+    _remainingBytes -= size;
 
     switch (f) {
       case IfdValueType.none:

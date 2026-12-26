@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import '../../util/image_exception.dart';
 import '../../util/input_buffer.dart';
 
@@ -263,8 +265,11 @@ class TiffFaxDecoder {
           bits = entry & 0x07;
 
           if (code == 0) {
+            if (b2! <= a0!) {
+              throw ImageException('TIFFFaxDecoder4');
+            }
             if (!isWhite) {
-              _setToBlack(out, lineOffset, bitOffset, b2! - bitOffset);
+              _setToBlack(out, lineOffset, bitOffset, b2 - bitOffset);
             }
             bitOffset = a0 = b2;
 
@@ -401,9 +406,12 @@ class TiffFaxDecoder {
 
         if (code == 0) {
           // Pass
+          if (b2! <= a0!) {
+            throw ImageException('TIFFFaxDecoder5');
+          }
           // We always assume WhiteIsZero format for fax.
           if (!isWhite) {
-            _setToBlack(out, lineOffset, bitOffset, b2! - bitOffset);
+            _setToBlack(out, lineOffset, bitOffset, b2 - bitOffset);
           }
           bitOffset = a0 = b2;
 
@@ -716,6 +724,12 @@ class TiffFaxDecoder {
       }
     }
 
+    // Without a match, the next search doesn't have to go through all of the
+    // elements again.
+    if (i >= ces) {
+      lastChangingElement = ces;
+    }
+
     if (i + 1 < ces) {
       ret[1] = pce![i + 1];
     }
@@ -724,7 +738,8 @@ class TiffFaxDecoder {
   void _setToBlack(
       InputBuffer buffer, int lineOffset, int bitOffset, int numBits) {
     var bitNum = 8 * lineOffset + bitOffset;
-    final lastBit = bitNum + numBits;
+    // A run can't go past the end of its line.
+    final lastBit = min(bitNum + numBits, 8 * lineOffset + width);
 
     var byteNum = bitNum >> 3;
 

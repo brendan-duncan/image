@@ -1,20 +1,8 @@
+import 'dart:typed_data';
+
 import '../../util/_internal.dart';
 import 'vp8l.dart';
 import 'vp8l_bit_reader.dart';
-
-@internal
-class HuffmanCode {
-  int bits;
-  int value;
-
-  HuffmanCode()
-      : bits = 0,
-        value = 0;
-
-  HuffmanCode.from(HuffmanCode other)
-      : bits = other.bits,
-        value = other.value;
-}
 
 @internal
 class HuffmanCode32 {
@@ -24,10 +12,12 @@ class HuffmanCode32 {
 
 @internal
 class HuffmanCodeList {
-  final List<HuffmanCode> htree;
+  // The value and the number of bits of each code, in one integer. An image can
+  // have millions of them.
+  final Int32List htree;
   int offset;
   HuffmanCodeList(int size)
-      : htree = List<HuffmanCode>.generate(size, (_) => HuffmanCode()),
+      : htree = Int32List(size),
         offset = 0;
 
   HuffmanCodeList.from(HuffmanCodeList other, int offset)
@@ -36,11 +26,12 @@ class HuffmanCodeList {
 
   int get length => htree.length - offset;
 
-  HuffmanCode operator [](int index) => htree[offset + index];
+  int bits(int index) => htree[offset + index] & 0xff;
 
-  void operator []=(int index, HuffmanCode code) {
-    htree[offset + index].bits = code.bits;
-    htree[offset + index].value = code.value;
+  int value(int index) => htree[offset + index] >> 8;
+
+  void set(int index, int bits, int value) {
+    htree[offset + index] = (value << 8) | bits;
   }
 }
 
@@ -52,14 +43,14 @@ class HTreeGroup {
   int literalArb = 0;
   bool isTrivialCode = false;
   bool usePackedTable = false;
-  final List<HuffmanCode32> packedTable;
+  // Most groups don't use it.
+  late final packedTable = List<HuffmanCode32>.generate(
+      VP8L.huffmanPackedTableSize, (_) => HuffmanCode32(),
+      growable: false);
 
   HTreeGroup()
       : htrees = List<HuffmanCodeList>.generate(
             VP8L.huffmanCodesPerMetaCode, (_) => HuffmanCodeList(0),
-            growable: false),
-        packedTable = List<HuffmanCode32>.generate(
-            VP8L.huffmanPackedTableSize, (_) => HuffmanCode32(),
             growable: false);
 
   HuffmanCodeList operator [](int index) => htrees[index];
@@ -67,15 +58,16 @@ class HTreeGroup {
   int readSymbol(int table, VP8LBitReader br) {
     var val = br.prefetchBits();
     var tableIndex = val & huffmanTableMask;
-    final nbits = htrees[table][tableIndex].bits - huffmanTableBits;
+    final codes = htrees[table];
+    final nbits = codes.bits(tableIndex) - huffmanTableBits;
     if (nbits > 0) {
       br.bitPos += huffmanTableBits;
       val = br.prefetchBits();
-      tableIndex += htrees[table][tableIndex].value;
+      tableIndex += codes.value(tableIndex);
       tableIndex += val & ((1 << nbits) - 1);
     }
-    br.bitPos += htrees[table][tableIndex].bits;
-    return htrees[table][tableIndex].value;
+    br.bitPos += codes.bits(tableIndex);
+    return codes.value(tableIndex);
   }
 
   static const huffmanTableBits = 8;

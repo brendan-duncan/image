@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:image/image.dart';
 import 'package:test/test.dart';
 
@@ -21,6 +22,41 @@ const _expectedSize = <String, List<int>>{
 void main() {
   group('Format', () {
     group('pvrtc', () {
+      test('PVRTC in a view of a larger buffer', () {
+        final image = Image(width: 64, height: 64, numChannels: 4);
+        for (final p in image) {
+          p.setRgba(p.x * 4, p.y * 4, 100, 255);
+        }
+        final file = PvrEncoder(format: PvrFormat.rgba4).encode(image);
+        final buffer = Uint8List(file.length + 1000)
+          ..fillRange(0, 500, 0x5a)
+          ..setAll(501, file);
+        final view = Uint8List.sublistView(buffer, 501, 501 + file.length);
+        final decoded = decodePvr(file)!;
+        expect(decodePvr(view)!.toUint8List(), equals(decoded.toUint8List()));
+        // The header isn't part of the pixels.
+        var difference = 0.0;
+        for (final p in decoded) {
+          final q = image.getPixel(p.x, p.y);
+          difference += (p.r - q.r).abs() + (p.g - q.g).abs();
+        }
+        expect(difference / (64 * 64 * 2), lessThan(10));
+      });
+
+      test('PVRTC RGB round trip', () {
+        final image = Image(width: 64, height: 64);
+        for (final p in image) {
+          p.setRgb(p.x * 4, p.y * 4, 100);
+        }
+        final file = PvrEncoder(format: PvrFormat.rgb4).encode(image);
+        var difference = 0.0;
+        for (final p in decodePvr(file)!) {
+          final q = image.getPixel(p.x, p.y);
+          difference += (p.r - q.r).abs() + (p.g - q.g).abs();
+        }
+        expect(difference / (64 * 64 * 2), lessThan(10));
+      });
+
       test('globe', () {
         final bytes = File('test/_data/pvr/globe.pvr').readAsBytesSync();
         final image = PvrDecoder().decode(bytes)!;

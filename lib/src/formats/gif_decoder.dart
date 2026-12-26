@@ -1,3 +1,4 @@
+import 'dart:math' show min;
 import 'dart:typed_data';
 
 import '../color/color_uint8.dart';
@@ -65,6 +66,7 @@ class GifDecoder extends Decoder {
     }
     checkPixels(info!.width, info!.height, maxPixels, allowEmpty: true);
 
+    final colorMaps = <int, GifColorMap>{};
     try {
       while (!_input!.isEOS) {
         final recordType = _input!.readByte();
@@ -80,7 +82,9 @@ class GifDecoder extends Decoder {
               ..transparent = _transparentFlag != 0 ? _transparent : -1;
             if (_transparentFlag != 0) {
               if (gifImage.colorMap == null && info!.globalColorMap != null) {
-                gifImage.colorMap = GifColorMap.from(info!.globalColorMap!);
+                // Shared by the frames with the same transparent color.
+                gifImage.colorMap = colorMaps[_transparent] ??=
+                    GifColorMap.from(info!.globalColorMap!);
               }
               if (gifImage.colorMap != null) {
                 gifImage.colorMap!.transparent = _transparent;
@@ -606,8 +610,10 @@ class GifDecoder extends Decoder {
 
       if (_currentCode == _clearCode) {
         // We need to start over again:
-        for (var j = 0; j <= lzMaxCode; j++) {
-          _prefix![j] = noSuchCode;
+        // Only the codes that were added, as data can clear them all the time.
+        final end = min(_runningCode, _prefix!.length);
+        if (_clearCode < end) {
+          _prefix!.fillRange(_clearCode, end, noSuchCode);
         }
 
         _runningCode = _eofCode + 1;

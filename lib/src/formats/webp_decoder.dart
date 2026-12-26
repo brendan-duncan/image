@@ -75,6 +75,12 @@ class WebPDecoder extends Decoder {
       return null;
     }
 
+    // The frames are decoded if the file says that it's an animation, also if
+    // it has another image after them.
+    if (_info!.hasAnimation) {
+      _info!.format = WebPFormat.animated;
+    }
+
     switch (_info!.format) {
       case WebPFormat.animated:
         checkPixels(_info!.width, _info!.height, maxPixels);
@@ -192,7 +198,7 @@ class WebPDecoder extends Decoder {
             iccp: _iccProfileOf(_info!));
         lastImage = firstImage;
       } else {
-        lastImage = Image.from(lastImage);
+        lastImage = Image.frameFrom(lastImage);
 
         // Disposal happens after its own frame is shown, so the previous frame
         // is the one that decides
@@ -287,6 +293,7 @@ class WebPDecoder extends Decoder {
           '${webp.width}x${webp.height} does not match its frame size '
           '${width}x$height');
     }
+    checkPixels(width, height, maxPixels);
     return lossless
         ? VP8L(bitstream(), webp).decode()
         : VP8(bitstream(), webp).decode();

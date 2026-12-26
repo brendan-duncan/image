@@ -1,3 +1,4 @@
+import 'dart:math' show min;
 import 'dart:typed_data';
 
 import '../../util/_internal.dart';
@@ -97,9 +98,12 @@ class JpegScan {
       }
       eobrun = 0;
 
+      // The last interval ends at the last MCU.
+      final intervalLength = min(resetInterval!, mcuExpected - mcu);
+
       if (componentsLength == 1) {
         component = components[0];
-        for (var n = 0; n < resetInterval!; n++) {
+        for (var n = 0; n < intervalLength; n++) {
           _decodeBlock(component, decodeFn, mcu);
           mcu++;
           if (onRow != null && mcu % component.blocksPerLine == 0) {
@@ -107,7 +111,7 @@ class JpegScan {
           }
         }
       } else {
-        for (var n = 0; n < resetInterval!; n++) {
+        for (var n = 0; n < intervalLength; n++) {
           for (var i = 0; i < componentsLength; i++) {
             component = components[i];
             h = component.hSamples;
