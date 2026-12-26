@@ -1,3 +1,7 @@
+# 4.15.1
+
+* Require archive 4.8.3, which limits the memory and time a crafted font zip can use.
+
 # 4.15.0
 
 * `linear` and `cubic` resizing blend all the pixels when shrinking, instead of skipping most of them.
