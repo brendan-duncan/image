@@ -12,10 +12,11 @@ import 'convolution.dart';
 Image emboss(Image src,
     {num amount = 1, Image? mask, Channel maskChannel = Channel.luminance}) {
   const filter = [1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.5];
+  // Mid-gray is 127 of 255, scaled to the bit depth of the image.
   return convolution(src,
       filter: filter,
       div: 1,
-      offset: 127,
+      offset: 127 * (src.hasPalette ? 255 : src.maxChannelValue) / 255,
       amount: amount,
       mask: mask,
       maskChannel: maskChannel);
