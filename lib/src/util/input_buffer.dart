@@ -264,9 +264,9 @@ class InputBuffer {
   Uint8List toUint8List([int offset = 0, int? length]) {
     final len = length ?? this.length - offset;
     if (buffer is Uint8List) {
-      final b = buffer as Uint8List;
-      return Uint8List.view(
-          b.buffer, b.offsetInBytes + this.offset + offset, len);
+      // Not a view of b.buffer, which can have bytes that aren't part of b.
+      final start = this.offset + offset;
+      return Uint8List.sublistView(buffer as Uint8List, start, start + len);
     }
     return (buffer is Uint8List)
         ? (buffer as Uint8List)
@@ -276,13 +276,14 @@ class InputBuffer {
   }
 
   /// Interprets bytes as native-endian words without advancing. For typed byte
-  /// storage the start plus [offset] must be four-byte aligned and the view
-  /// can extend to the end of the backing buffer. For ordinary lists the
+  /// storage the start plus [offset] must be four-byte aligned, and the view
+  /// has the whole words before the end of this buffer. For ordinary lists the
   /// remaining bytes are copied and [offset] is ignored.
   Uint32List toUint32List([int offset = 0]) {
     if (buffer is Uint8List) {
-      final b = buffer as Uint8List;
-      return Uint32List.view(b.buffer, b.offsetInBytes + this.offset + offset);
+      final start = this.offset + offset;
+      return Uint32List.sublistView(
+          buffer as Uint8List, start, start + ((end - start) & ~3));
     }
     return Uint32List.view(toUint8List().buffer);
   }

@@ -530,7 +530,9 @@ class PvrDecoder extends Decoder {
     return x;
   }
 
-  Image _decodeRgb4bpp(int width, int height, TypedData data) {
+  Image _decodeRgb4bpp(int width, int height, Uint8List input) {
+    // PvrPacket reads from the start of the buffer.
+    final data = Uint8List.fromList(input);
     final result = Image(width: width, height: height);
 
     final blocks = width ~/ 4;
@@ -594,7 +596,9 @@ class PvrDecoder extends Decoder {
     return result;
   }
 
-  Image _decodeRgba4bpp(int width, int height, TypedData data) {
+  Image _decodeRgba4bpp(int width, int height, Uint8List input) {
+    // PvrPacket reads from the start of the buffer.
+    final data = Uint8List.fromList(input);
     final result = Image(width: width, height: height, numChannels: 4);
 
     final blocks = width ~/ 4;

@@ -7,6 +7,7 @@ import '../../exif/ifd_value.dart';
 import '../../image/image.dart';
 import '../../image/pixel.dart';
 import '../../util/_inflate.dart';
+import '../../util/_internal.dart';
 import '../../util/bit_utils.dart';
 import '../../util/color_util.dart';
 import '../../util/float16.dart';
@@ -96,7 +97,12 @@ class TiffImage {
       final entry = TiffEntry(tag, type, count, p3, valueOffset);
 
       tags[entry.tag] = entry;
+    }
 
+    // Read the values after the entries, so that a tag that is repeated is
+    // read once.
+    for (final entry in tags.values) {
+      final tag = entry.tag;
       if (tag == exifTagNameToID['ImageWidth']) {
         width = entry.read()?.toInt() ?? 0;
       } else if (tag == exifTagNameToID['ImageLength']) {
@@ -490,6 +496,42 @@ class TiffImage {
     return out.takeBytes();
   }
 
+  /// The number of bytes of the tag values that have been read.
+  @internal
+  int get valueBytes => tags.values
+      .fold(0, (n, e) => e.value == null ? n : n + e.count * e.typeSize);
+
+  /// The number of compressed bytes that decoding all the tiles reads, from a
+  /// file of [fileLength] bytes.
+  @internal
+  int compressedLength(int fileLength) {
+    final counts = tileByteCounts;
+    if (counts == null || compression == TiffCompression.none) {
+      return 0;
+    }
+    var length = 0;
+    if (compression == TiffCompression.jpeg) {
+      // Each tile reads the tables again.
+      final tables = tags[_jpegTablesTag];
+      if (tables != null) {
+        length = tables.count * tables.typeSize * max(counts.length, 1);
+      }
+    } else if (compression == TiffCompression.oldJpeg) {
+      // The header, or a whole JPEG, isn't in the strips.
+      length = _readTag(exifTagNameToID['JPEGInterchangeFormatLength']!)
+          .clamp(0, fileLength);
+    }
+    for (final count in counts) {
+      length += count == 0 && _isFax ? fileLength : count.clamp(0, fileLength);
+    }
+    return length;
+  }
+
+  bool get _isFax =>
+      compression == TiffCompression.ccittRle ||
+      compression == TiffCompression.ccittFax3 ||
+      compression == TiffCompression.ccittFax4;
+
   /// Whether this page contains the numeric TIFF [tag].
   bool hasTag(int tag) => tags.containsKey(tag);
 
@@ -562,7 +604,7 @@ class TiffImage {
 
       final dataStart = byteData.offset;
       final rowBytes = tileWidth * samplesPerPixel * sampleBytes;
-      for (var y = 0, py = outY; y < tileHeight; ++y, ++py) {
+      for (var y = 0, py = outY; y < tileHeight && py < height; ++y, ++py) {
         // The previous row can end with pixels outside of the image.
         byteData.offset = dataStart + y * rowBytes;
         for (var x = 0, px = outX; x < tileWidth; ++x, ++px) {
@@ -1168,11 +1210,16 @@ class TiffImage {
     final rowBytes = (tileWidth * samplesPerPixel * bitsPerSample + 7) >> 3;
     final size = rowBytes * rows;
 
-    final isFax = compression == TiffCompression.ccittRle ||
-        compression == TiffCompression.ccittFax3 ||
-        compression == TiffCompression.ccittFax4;
-    if (isFax && (bitsPerSample != 1 || samplesPerPixel != 1)) {
+    if (_isFax && (bitsPerSample != 1 || samplesPerPixel != 1)) {
       throw ImageException('Fax compression needs 1 bit per pixel');
+    }
+
+    // The fax decoder reads up to the end of its buffer, so it also decodes
+    // data with a byte count of 0.
+    var faxData = p;
+    if (_isFax && byteCount > 0) {
+      final data = InputBuffer.from(p, length: byteCount);
+      faxData = InputBuffer(data.isEOS ? Uint8List(0) : data.toUint8List());
     }
 
     InputBuffer byteData;
@@ -1190,19 +1237,19 @@ class TiffImage {
       byteData = InputBuffer(Uint8List(tileWidth * tileHeight));
       try {
         TiffFaxDecoder(fillOrder, tileWidth, tileHeight)
-            .decode1D(byteData, p, 0, tileHeight);
+            .decode1D(byteData, faxData, 0, tileHeight);
       } catch (_) {}
     } else if (compression == TiffCompression.ccittFax3) {
       byteData = InputBuffer(Uint8List(tileWidth * tileHeight));
       try {
         TiffFaxDecoder(fillOrder, tileWidth, tileHeight)
-            .decode2D(byteData, p, 0, tileHeight, t4Options!);
+            .decode2D(byteData, faxData, 0, tileHeight, t4Options!);
       } catch (_) {}
     } else if (compression == TiffCompression.ccittFax4) {
       byteData = InputBuffer(Uint8List(tileWidth * tileHeight));
       try {
         TiffFaxDecoder(fillOrder, tileWidth, tileHeight)
-            .decodeT6(byteData, p, 0, tileHeight, t6Options!);
+            .decodeT6(byteData, faxData, 0, tileHeight, t6Options!);
       } catch (_) {}
     } else if (compression == TiffCompression.zip ||
         compression == TiffCompression.deflate) {

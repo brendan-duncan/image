@@ -263,8 +263,11 @@ class TiffFaxDecoder {
           bits = entry & 0x07;
 
           if (code == 0) {
+            if (b2! <= a0!) {
+              throw ImageException('TIFFFaxDecoder4');
+            }
             if (!isWhite) {
-              _setToBlack(out, lineOffset, bitOffset, b2! - bitOffset);
+              _setToBlack(out, lineOffset, bitOffset, b2 - bitOffset);
             }
             bitOffset = a0 = b2;
 
@@ -401,9 +404,12 @@ class TiffFaxDecoder {
 
         if (code == 0) {
           // Pass
+          if (b2! <= a0!) {
+            throw ImageException('TIFFFaxDecoder5');
+          }
           // We always assume WhiteIsZero format for fax.
           if (!isWhite) {
-            _setToBlack(out, lineOffset, bitOffset, b2! - bitOffset);
+            _setToBlack(out, lineOffset, bitOffset, b2 - bitOffset);
           }
           bitOffset = a0 = b2;
 
@@ -714,6 +720,12 @@ class TiffFaxDecoder {
         ret[0] = temp;
         break;
       }
+    }
+
+    // Without a match, the next search doesn't have to go through all of the
+    // elements again.
+    if (i >= ces) {
+      lastChangingElement = ces;
     }
 
     if (i + 1 < ces) {

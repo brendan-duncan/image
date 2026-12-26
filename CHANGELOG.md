@@ -29,6 +29,9 @@
 * Fix the transparency mask of ICO images under 32 bits per pixel being applied upside down.
 * Fix `decodePng` losing the loop count of animated images.
 * Fix reading signed byte EXIF values.
+* Limit the time small crafted TIFF and JPEG files can take to decode; TIFF tiles count against `maxPixels`.
+* Fix TIFF and PVR decoding reading past the file when it's a view of a larger buffer.
+* Fix decoding PVRTC images with a PVR header, and `PvrFormat.rgb4` encoding with wrong colors.
 
 # 4.14.0
 

@@ -1,7 +1,9 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import '../exif/exif_data.dart';
 import '../image/image.dart';
+import '../util/image_exception.dart';
 import '../util/input_buffer.dart';
 import '_guard_decode.dart';
 import '_max_pixels.dart';
@@ -69,6 +71,7 @@ class TiffDecoder extends Decoder {
     checkSamples(tiff.width, tiff.height, tiff.samplesPerPixel, maxPixels);
     checkSamples(
         tiff.tileWidth, tiff.tileHeight, tiff.samplesPerPixel, maxPixels);
+    _checkTiles([tiff]);
     final image = tiff.decode(_input);
     if (exif != null) {
       image.exif = exif!;
@@ -107,6 +110,7 @@ class TiffDecoder extends Decoder {
       for (final tiff in info!.images) {
         budget.add(tiff.width, tiff.height, pixelPlanes(tiff.samplesPerPixel));
       }
+      _checkTiles(info!.images);
     }
 
     final image = decodeFrame(0);
@@ -123,6 +127,29 @@ class TiffDecoder extends Decoder {
     }
 
     return image;
+  }
+
+  // Tiles are decoded in full, even where they are outside of the image, and
+  // they can share their data, so a small file can have far more of both than
+  // its size suggests. Padding makes tiles that aren't larger than the image
+  // less than 4 times as large as the image, so all of them can have 4 times
+  // [maxPixels] pixels. The data can be [maxPixels] bytes more than the file.
+  void _checkTiles(List<TiffImage> pages) {
+    if (maxPixels <= 0) {
+      return;
+    }
+    final limit = min(maxPixels, 0x1000000000000); // so * 4 can't overflow
+    final budget = PixelBudget(limit * 4, what: 'TIFF tiles');
+    final fileLength = _input.buffer.length;
+    var dataLength = 0;
+    for (final tiff in pages) {
+      budget.add(tiff.tilesX * tiff.tileWidth, tiff.tilesY * tiff.tileHeight,
+          pixelPlanes(tiff.samplesPerPixel));
+      dataLength += tiff.compressedLength(fileLength);
+      if (dataLength > fileLength + limit) {
+        throw ImageException('TIFF tiles share too much data');
+      }
+    }
   }
 
   // Read the TIFF header and IFD blocks.
@@ -157,6 +184,7 @@ class TiffDecoder extends Decoder {
     // Malformed data can make the chain of IFDs loop, so each IFD is read
     // once, and the number of them is limited.
     final visited = <int>{};
+    var valueBytes = 0;
     while (offset != 0 &&
         offset < p.end &&
         info.images.length < _maxImages &&
@@ -179,6 +207,11 @@ class TiffDecoder extends Decoder {
       if (firstImageOnly) {
         break;
       }
+      // Pages can share the values of their tags, and each keeps a copy.
+      valueBytes += img.valueBytes;
+      if (valueBytes > p.buffer.length + _maxSharedValueBytes) {
+        throw ImageException('TIFF pages share too much tag data');
+      }
 
       offset = p2.readUint32();
       if (offset != 0) {
@@ -190,6 +223,7 @@ class TiffDecoder extends Decoder {
   }
 
   static const _maxImages = 1024;
+  static const _maxSharedValueBytes = 4 * 1024 * 1024;
 
   static const tiffSignature = 42;
   static const tiffLittleEndian = 0x4949;

@@ -3,6 +3,12 @@ import 'dart:typed_data';
 import '../../util/input_buffer.dart';
 
 class LzwDecoder {
+  LzwDecoder() {
+    for (var i = 0; i < 256; i++) {
+      _table[i] = i;
+    }
+  }
+
   void decode(InputBuffer p, List<int> out) {
     _out = out;
     final outLen = out.length;
@@ -128,15 +134,11 @@ class LzwDecoder {
     return code;
   }
 
-  // Initialize the string table.
+  // Initialize the string table. Data can clear it before every code, so only
+  // the strings that were added are removed.
   void _initializeStringTable() {
-    _table = Uint8List(_lzMaxCode + 1);
-    _prefix = Uint32List(_lzMaxCode + 1);
-    _prefix.fillRange(0, _prefix.length, _noSuchCode);
-
-    for (var i = 0; i < 256; i++) {
-      _table[i] = i;
-    }
+    _table.fillRange(258, _tableIndex!, 0);
+    _prefix.fillRange(258, _tableIndex!, _noSuchCode);
 
     _bitsToGet = 9;
 
@@ -156,9 +158,10 @@ class LzwDecoder {
   late int _outPointer;
 
   final _buffer = Uint8List(4096);
-  late Uint8List _table;
-  late Uint32List _prefix;
-  int? _tableIndex;
+  final _table = Uint8List(_lzMaxCode + 1);
+  final _prefix = Uint32List(_lzMaxCode + 1)
+    ..fillRange(0, _lzMaxCode + 1, _noSuchCode);
+  int? _tableIndex = 258;
   late int _bufferLength;
 
   static const _lzMaxCode = 4095;
