@@ -41,10 +41,10 @@ class InternalExrRleCompressor extends InternalExrCompressor
     final minY = y;
     var maxY = y + height - 1;
 
-    if (maxX > header.width) {
+    if (maxX >= header.width) {
       maxX = header.width - 1;
     }
-    if (maxY > header.height) {
+    if (maxY >= header.height) {
       maxY = header.height - 1;
     }
 

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../image/image.dart';
+import '../util/image_exception.dart';
 import '../util/input_buffer.dart';
 import '../util/output_buffer.dart';
 import '_guard_decode.dart';
@@ -65,14 +66,23 @@ class IcoDecoder extends Decoder {
       return decodeFrame(frame ?? 0);
     }
 
+    // Entries can share their data, so a small file can have far more of it
+    // than its size suggests.
+    var dataSize = 0;
+    for (final image in _icoInfo!.images) {
+      dataSize += image.bytesSize;
+    }
+    if (dataSize > 4 * bytes.length) {
+      throw ImageException('ICO images share too much data');
+    }
+
     Image? firstImage;
     final budget = PixelBudget(maxPixels);
     for (var i = 0; i < _icoInfo!.images.length; i++) {
-      final frame = decodeFrame(i);
+      final frame = _decodeFrame(i, budget);
       if (frame == null) {
         continue;
       }
-      budget.add(frame.width, frame.height);
       if (firstImage == null) {
         firstImage = frame..frameType = FrameType.sequence;
       } else {
@@ -86,18 +96,27 @@ class IcoDecoder extends Decoder {
   @override
   Image? decodeFrame(int frame) => guardDecode(() => _decodeFrame(frame));
 
-  Image? _decodeFrame(int frame) {
+  // Adds the size of the image to [budget] before its pixels are allocated.
+  Image? _decodeFrame(int frame, [PixelBudget? budget]) {
     if (_input == null || _icoInfo == null || frame >= _icoInfo!.numFrames) {
       return null;
     }
 
     final imageInfo = _icoInfo!.images[frame];
-    final imageBuffer = _input!.buffer.sublist(
+    final imageBuffer = Uint8List.sublistView(
+        _input!.buffer as Uint8List,
         _input!.start + imageInfo.bytesOffset,
         _input!.start + imageInfo.bytesOffset + imageInfo.bytesSize);
 
     final png = PngDecoder(maxPixels: maxPixels);
-    if (png.isValidFile(imageBuffer as Uint8List)) {
+    if (png.isValidFile(imageBuffer)) {
+      if (budget != null) {
+        final info = PngDecoder(maxPixels: maxPixels).startDecode(imageBuffer);
+        if (info == null) {
+          return null;
+        }
+        budget.add(info.width, info.height);
+      }
       return png.decode(imageBuffer, frame: 0);
     }
 
@@ -115,6 +134,8 @@ class IcoDecoder extends Decoder {
       // invalid header.
       return null;
     }
+
+    budget?.add(bmpInfo.width, bmpInfo.height);
 
     int offset;
     if (bmpInfo.totalColors == 0 && bmpInfo.bitsPerPixel <= 8) {

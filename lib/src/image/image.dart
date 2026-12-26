@@ -7,6 +7,7 @@ import '../color/color_uint8.dart';
 import '../color/format.dart';
 import '../exif/exif_data.dart';
 import '../util/_alpha_weight.dart';
+import '../util/_internal.dart';
 import '../util/color_util.dart';
 import '../util/image_exception.dart';
 import '_palette_index.dart';
@@ -166,6 +167,23 @@ class Image extends Iterable<Pixel> {
         addFrame(Image.from(frame));
       }
     }
+  }
+
+  /// Creates a frame that has a copy of the pixels of [other], without its
+  /// other frames. The metadata is shared and not copied, as it can be large
+  /// and an animation can have many small frames.
+  @internal
+  Image.frameFrom(Image other)
+      : data = other.data?.clone(),
+        _exif = other._exif,
+        iccProfile = other.iccProfile,
+        textData = other.textData,
+        frameType = other.frameType,
+        loopCount = other.loopCount,
+        backgroundColor = other.backgroundColor?.clone(),
+        frameDuration = other.frameDuration,
+        frameIndex = other.frameIndex {
+    frames.add(this);
   }
 
   /// Creates an empty image.

@@ -72,6 +72,7 @@ class TiffImage {
     final p3 = InputBuffer.from(p);
 
     final numDirEntries = p.readUint16();
+    directoryBytes = numDirEntries * 12;
     for (var i = 0; i < numDirEntries; ++i) {
       final tag = p.readUint16();
       final ti = p.readUint16();
@@ -502,10 +503,21 @@ class TiffImage {
     return out.takeBytes();
   }
 
+  /// The number of bytes of the entries of the directory.
+  @internal
+  int directoryBytes = 0;
+
   /// The number of bytes of the tag values that have been read.
   @internal
   int get valueBytes => tags.values
       .fold(0, (n, e) => e.value == null ? n : n + e.count * e.typeSize);
+
+  /// The number of bytes of the offsets and sizes of the tiles.
+  @internal
+  int get tileListBytes =>
+      ['TileOffsets', 'TileByteCounts', 'StripOffsets', 'StripByteCounts']
+          .map((name) => tags[exifTagNameToID[name]])
+          .fold(0, (n, e) => e?.value == null ? n : n + e!.count * e.typeSize);
 
   /// The number of compressed bytes that decoding all the tiles reads, from a
   /// file of [fileLength] bytes.
@@ -520,7 +532,9 @@ class TiffImage {
       // Each tile reads the tables again.
       final tables = tags[_jpegTablesTag];
       if (tables != null) {
-        length = tables.count * tables.typeSize * max(counts.length, 1);
+        // Tables that are smaller than a tile are limited by the pixels.
+        final size = tables.count * tables.typeSize;
+        length = max(size - tileWidth * tileHeight, 0) * max(counts.length, 1);
       }
     } else if (compression == TiffCompression.oldJpeg) {
       // The header, or a whole JPEG, isn't in the strips.
@@ -528,7 +542,7 @@ class TiffImage {
           .clamp(0, fileLength);
     }
     for (final count in counts) {
-      length += count == 0 && _isFax ? fileLength : count.clamp(0, fileLength);
+      length += count <= 0 && _isFax ? fileLength : count.clamp(0, fileLength);
     }
     return length;
   }

@@ -197,11 +197,12 @@ class ExrPart {
           _numYLevels!, top, bottom, _tileHeight, _tileRoundingMode);
 
       _bytesPerPixel = _calculateBytesPerPixel();
-      _maxBytesPerTileLine = _bytesPerPixel * _tileWidth!;
+      // Tiles have only the part that is inside of the image.
+      _maxBytesPerTileLine = _bytesPerPixel * min(tileWidth, width);
       //_tileBufferSize = _maxBytesPerTileLine * _tileHeight;
 
-      _compressor = ExrCompressor(
-          _compressionType, this, _maxBytesPerTileLine, _tileHeight);
+      _compressor = ExrCompressor(_compressionType, this, _maxBytesPerTileLine,
+          min(tileHeight, height));
 
       // Each tile has an 8 byte offset in the file.
       var numTiles = 0;

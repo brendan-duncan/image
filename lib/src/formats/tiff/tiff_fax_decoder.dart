@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import '../../util/image_exception.dart';
 import '../../util/input_buffer.dart';
 
@@ -736,7 +738,8 @@ class TiffFaxDecoder {
   void _setToBlack(
       InputBuffer buffer, int lineOffset, int bitOffset, int numBits) {
     var bitNum = 8 * lineOffset + bitOffset;
-    final lastBit = bitNum + numBits;
+    // A run can't go past the end of its line.
+    final lastBit = min(bitNum + numBits, 8 * lineOffset + width);
 
     var byteNum = bitNum >> 3;
 

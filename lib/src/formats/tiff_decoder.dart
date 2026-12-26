@@ -185,6 +185,8 @@ class TiffDecoder extends Decoder {
     // once, and the number of them is limited.
     final visited = <int>{};
     var valueBytes = 0;
+    var tileListBytes = 0;
+    var directoryBytes = 0;
     while (offset != 0 &&
         offset < p.end &&
         info.images.length < _maxImages &&
@@ -207,9 +209,15 @@ class TiffDecoder extends Decoder {
       if (firstImageOnly) {
         break;
       }
-      // Pages can share the values of their tags, and each keeps a copy.
+      // Pages can share their tags and the values of them, and each keeps a
+      // copy. Only small values, such as a palette, are likely to be shared.
       valueBytes += img.valueBytes;
-      if (valueBytes > p.buffer.length + _maxSharedValueBytes) {
+      tileListBytes += img.tileListBytes;
+      directoryBytes += img.directoryBytes;
+      final fileLength = p.buffer.length;
+      if (valueBytes > fileLength + _maxSharedValueBytes ||
+          tileListBytes > fileLength ||
+          directoryBytes > fileLength) {
         throw ImageException('TIFF pages share too much tag data');
       }
 

@@ -6,6 +6,9 @@ class GifColorMap {
   int numColors;
   int? transparent;
   final PaletteUint8 _palette;
+  // The palette with alpha for [_rgbaTransparent].
+  PaletteUint8? _rgba;
+  int? _rgbaTransparent;
 
   GifColorMap(this.numColors)
       : _palette = PaletteUint8(numColors, 3),
@@ -30,6 +33,7 @@ class GifColorMap {
   /// separately by [transparent].
   void setColor(int index, int r, int g, int b) {
     _palette.setRgb(index, r, g, b);
+    _rgba = null;
   }
 
   /// Finds the closest palette index by squared color distance. Fully
@@ -79,18 +83,22 @@ class GifColorMap {
   /// Returns 0 for the transparent index and 255 for all other entries.
   int alpha(int color) => (color == transparent) ? 0 : 255;
 
-  /// Returns the underlying RGB palette if opaque, or a new RGBA palette with
-  /// the transparent index expanded to zero alpha.
+  /// Returns the underlying RGB palette if opaque, or an RGBA palette with the
+  /// transparent index expanded to zero alpha, which is shared between calls.
   PaletteUint8 getPalette() {
     if (transparent == null) {
       return _palette;
+    }
+    if (_rgba != null && _rgbaTransparent == transparent) {
+      return _rgba!;
     }
     final p = PaletteUint8(_palette.numColors, 4);
     final l = _palette.numColors;
     for (var i = 0; i < l; ++i) {
       p.setRgba(i, red(i), green(i), blue(i), alpha(i));
     }
-    return p;
+    _rgbaTransparent = transparent;
+    return _rgba = p;
   }
 
   static int _bitSize(int n) {

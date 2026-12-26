@@ -30,6 +30,9 @@
 * Fix `decodePng` losing the loop count of animated images.
 * Fix reading signed byte EXIF values.
 * Limit the time small crafted TIFF and JPEG files can take to decode; TIFF tiles count against `maxPixels`.
+* Fix WebP, APNG and ICO files that could exceed `maxPixels`; PNGs with two IHDR chunks are refused.
+* Limit the time and memory small crafted GIF, PNG, WebP, EXR, PSD, EXIF and font files can take to decode.
+* Fix EXR images one pixel smaller than their tiles or line blocks.
 * Fix TIFF and PVR decoding reading past the file when it's a view of a larger buffer.
 * Fix decoding PVRTC images with a PVR header, and `PvrFormat.rgb4` encoding with wrong colors.
 

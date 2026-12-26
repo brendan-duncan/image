@@ -33,9 +33,7 @@ class ExrHuffman {
     compressed.skip(4);
 
     final freq = List<int>.filled(_huffmanEncodingSize, 0);
-    final hdec = List<ExrHufDec>.generate(
-        _huffmanDecodingSize, (_) => ExrHufDec(),
-        growable: false);
+    final hdec = ExrHufDec(_huffmanDecodingSize);
 
     unpackEncTable(compressed, nCompressed - 20, im, iM, freq);
 
@@ -45,11 +43,11 @@ class ExrHuffman {
     }
 
     buildDecTable(freq, im, iM, hdec);
-    decode(freq, hdec, compressed, nBits, iM, nRaw, raw);
+    decode(hdec, compressed, nBits, iM, nRaw, raw);
   }
 
-  static void decode(List<int> hcode, List<ExrHufDec> hdecod, InputBuffer input,
-      int ni, int rlc, int no, Uint16List? out) {
+  static void decode(ExrHufDec hdecod, InputBuffer input, int ni, int rlc,
+      int no, Uint16List? out) {
     final cLc = [0, 0];
     final ie = input.offset + (ni + 7) ~/ 8; // input byte size
     var oi = 0;
@@ -61,41 +59,40 @@ class ExrHuffman {
 
       // Access decoding table
       while (cLc[1] >= _huffmanDecodingBits) {
-        final pl = hdecod[
-            (cLc[0] >> (cLc[1] - _huffmanDecodingBits)) & _huffmanDecodingMask];
+        final entry =
+            (cLc[0] >> (cLc[1] - _huffmanDecodingBits)) & _huffmanDecodingMask;
+        final len = hdecod.len[entry];
 
-        if (pl.len != 0) {
+        if (len != 0) {
           // Get short code
-          cLc[1] -= pl.len;
-          oi = getCode(pl.lit, rlc, cLc, input, out, oi, no);
+          cLc[1] -= len;
+          oi = getCode(hdecod.lit[entry], rlc, cLc, input, out, oi, no);
         } else {
-          if (pl.p == null) {
-            throw ImageException('Error in Huffman-encoded data '
-                '(invalid code).');
-          }
-
-          // Search long code
-          int j;
-          for (j = 0; j < pl.lit; j++) {
-            final l = hufLength(hcode[pl.p![j]]);
+          // Search long code. The codes of a length are consecutive, so each
+          // length needs a single check.
+          var found = false;
+          for (final long in hdecod.longCodes) {
+            final l = long.length;
 
             while (cLc[1] < l && input.offset < ie) {
               // get more bits
               getChar(cLc, input);
             }
+            if (cLc[1] < l) {
+              break;
+            }
 
-            if (cLc[1] >= l) {
-              if (hufCode(hcode[pl.p![j]]) ==
-                  ((cLc[0] >> (cLc[1] - l)) & ((1 << l) - 1))) {
-                // Found : get long code
-                cLc[1] -= l;
-                oi = getCode(pl.p![j], rlc, cLc, input, out, oi, no);
-                break;
-              }
+            final index =
+                ((cLc[0] >> (cLc[1] - l)) & ((1 << l) - 1)) - long.firstCode;
+            if (index >= 0 && index < long.symbols.length) {
+              cLc[1] -= l;
+              oi = getCode(long.symbols[index], rlc, cLc, input, out, oi, no);
+              found = true;
+              break;
             }
           }
 
-          if (j == pl.lit) {
+          if (!found) {
             throw ImageException('Error in Huffman-encoded data '
                 '(invalid code).');
           }
@@ -109,12 +106,13 @@ class ExrHuffman {
     cLc[1] -= i;
 
     while (cLc[1] > 0) {
-      final pl = hdecod[
-          (cLc[0] << (_huffmanDecodingBits - cLc[1])) & _huffmanDecodingMask];
+      final entry =
+          (cLc[0] << (_huffmanDecodingBits - cLc[1])) & _huffmanDecodingMask;
+      final len = hdecod.len[entry];
 
-      if (pl.len != 0) {
-        cLc[1] -= pl.len;
-        oi = getCode(pl.lit, rlc, cLc, input, out, oi, no);
+      if (len != 0) {
+        cLc[1] -= len;
+        oi = getCode(hdecod.lit[entry], rlc, cLc, input, out, oi, no);
       } else {
         throw ImageException('Error in Huffman-encoded data '
             '(invalid code).');
@@ -157,8 +155,8 @@ class ExrHuffman {
     return oi;
   }
 
-  static void buildDecTable(
-      List<int> hcode, int im, int iM, List<ExrHufDec> hdecod) {
+  static void buildDecTable(List<int> hcode, int im, int iM, ExrHufDec hdecod) {
+    final longCodes = List<ExrHufLongCodes?>.filled(59, null);
     // Init hashtable & loop on all codes.
     // Assumes that hufClearDecTable(hdecod) has already been called.
     for (; im <= iM; im++) {
@@ -175,46 +173,44 @@ class ExrHuffman {
 
       if (l > _huffmanDecodingBits) {
         // Long code: add a secondary entry
-        final pl = hdecod[(c >> (l - _huffmanDecodingBits))];
+        final entry = c >> (l - _huffmanDecodingBits);
 
-        if (pl.len != 0) {
+        if (hdecod.len[entry] != 0) {
           // Error: a short code has already
-          // been stored in table entry *pl.
+          // been stored in this table entry.
           throw ImageException('Error in Huffman-encoded data '
               '(invalid code table entry).');
         }
 
-        // Appending, rather than copying the list for each code, keeps
-        // malformed tables with many codes per entry from taking quadratic
-        // time.
-        pl.lit++;
-        (pl.p ??= <int>[]).add(im);
+        hdecod.hasLong[entry] = 1;
+        // The codes of a length are assigned in the order of the symbols.
+        (longCodes[l] ??= ExrHufLongCodes(l, c)).symbols.add(im);
       } else if (l != 0) {
         // Short code: init all primary entries
         var pi = c << (_huffmanDecodingBits - l);
-        var pl = hdecod[pi];
 
         for (var i = 1 << (_huffmanDecodingBits - l); i > 0; i--, pi++) {
-          pl = hdecod[pi];
-          if (pl.len != 0 || pl.p != null) {
+          if (hdecod.len[pi] != 0 || hdecod.hasLong[pi] != 0) {
             // Error: a short code or a long code has
-            // already been stored in table entry *pl.
+            // already been stored in this table entry.
             throw ImageException('Error in Huffman-encoded data '
                 '(invalid code table entry).');
           }
 
-          pl
-            ..len = l
-            ..lit = im;
+          hdecod.len[pi] = l;
+          hdecod.lit[pi] = im;
         }
       }
     }
+
+    hdecod.longCodes.addAll(longCodes.whereType<ExrHufLongCodes>());
   }
 
   static void unpackEncTable(
       InputBuffer p, int ni, int im, int iM, List<int> hcode) {
     final pcode = p.offset;
     final cLc = [0, 0];
+    final first = im;
 
     for (; im <= iM; im++) {
       if (p.offset - pcode > ni) {
@@ -258,21 +254,22 @@ class ExrHuffman {
       }
     }
 
-    canonicalCodeTable(hcode);
+    canonicalCodeTable(hcode, first, iM);
   }
 
   static int hufLength(int code) => code & 63;
 
   static int hufCode(int code) => code >> 6;
 
-  static void canonicalCodeTable(List<int> hcode) {
+  static void canonicalCodeTable(List<int> hcode, int im, int iM) {
     final n = List<int>.filled(59, 0);
 
+    // Only the symbols im to iM have a code.
     // For each i from 0 through 58, count the
     // number of different codes of length i, and
     // store the count in n[i].
 
-    for (var i = 0; i < _huffmanEncodingSize; ++i) {
+    for (var i = im; i <= iM; ++i) {
       n[hcode[i]] += 1;
     }
 
@@ -293,7 +290,7 @@ class ExrHuffman {
     // code of length l to the symbol and store both
     // l and the code in hcode[i].
 
-    for (var i = 0; i < _huffmanEncodingSize; ++i) {
+    for (var i = im; i <= iM; ++i) {
       final l = hcode[i];
       if (l > 0) {
         hcode[i] = l | (n[l]++ << 6);
@@ -336,8 +333,30 @@ class ExrHuffman {
   var fixWarnings = 0;
 }
 
+@internal
 class ExrHufDec {
-  int len = 0;
-  int lit = 0;
-  List<int>? p;
+  // The length of the short code of each entry, or 0.
+  final Uint8List len;
+  // The symbol of the short code of each entry.
+  final Int32List lit;
+  // Whether an entry is the start of long codes.
+  final Uint8List hasLong;
+  // The long codes, from the shortest to the longest.
+  final longCodes = <ExrHufLongCodes>[];
+
+  ExrHufDec(int size)
+      : len = Uint8List(size),
+        lit = Int32List(size),
+        hasLong = Uint8List(size);
+}
+
+/// The symbols of the codes of [length] bits. Their codes are consecutive,
+/// starting with [firstCode].
+@internal
+class ExrHufLongCodes {
+  final int length;
+  final int firstCode;
+  final symbols = <int>[];
+
+  ExrHufLongCodes(this.length, this.firstCode);
 }
