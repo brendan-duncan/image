@@ -108,5 +108,51 @@ void main() {
             [1, -2, 3, -4, 5]);
       }
     });
+
+    test('GPS coordinates are read as degrees, minutes and seconds', () {
+      final gps = ExifData().gpsIfd;
+      gps[0x0002] = IfdValueRational.list(
+          [Rational(43, 1), Rational(28, 1), Rational(281400000, 100000000)]);
+      gps[0x0004] =
+          IfdValueRational.list([Rational(11, 1), Rational(5307, 100)]);
+      expect(gps.gpsLatitude, closeTo(43.467448, 1e-6));
+      expect(gps.gpsLongitude, closeTo(11.8845, 1e-6));
+
+      // Written by older versions of this package.
+      gps[0x0002] = IfdValueDouble(43.467448);
+      expect(gps.gpsLatitude, 43.467448);
+    });
+
+    test('GPS coordinates are written as degrees, minutes and seconds', () {
+      final image = Image(width: 4, height: 4);
+      for (final (latitude, longitude) in [
+        (52.520008, 13.404954),
+        (-33.8567844, 151.2152967),
+        (40.7127753, -74.0059728),
+        (-0.00001, -179.9999999),
+        (59.99999999999, 0.0),
+        (90.0, 180.0),
+      ]) {
+        image.exif.gpsIfd
+            .setGpsLocation(latitude: latitude, longitude: longitude);
+        final gps = decodeJpg(encodeJpg(image))!.exif.gpsIfd;
+
+        expect(gps.gpsLatitude, closeTo(latitude.abs(), 1e-9));
+        expect(gps.gpsLatitudeRef, latitude < 0 ? 'S' : 'N');
+        expect(gps.gpsLongitude, closeTo(longitude.abs(), 1e-9));
+        expect(gps.gpsLongitudeRef, longitude < 0 ? 'W' : 'E');
+        for (final tag in [0x0002, 0x0004]) {
+          expect(gps[tag]!.type, IfdValueType.rational);
+          expect(gps[tag]!.length, 3);
+          expect(gps[tag]!.toDouble(1), lessThan(60));
+          expect(gps[tag]!.toDouble(2), lessThan(60));
+        }
+      }
+
+      image.exif.gpsIfd.gpsLatitude = -33.5;
+      expect(image.exif.gpsIfd.gpsLatitude, -33.5);
+      image.exif.gpsIfd.gpsLatitude = null;
+      expect(image.exif.gpsIfd.hasGPSLatitude, isFalse);
+    });
   });
 }

@@ -216,11 +216,16 @@ void setLocation(img.Image image, double latitude, double longitude) {
 }
 ```
 
-`IfdDirectory` also has `setGpsLocation(latitude: ..., longitude: ...)` and the `gpsLatitude`,
-`gpsLongitude`, `gpsLatitudeRef` and `gpsLongitudeRef` properties. Be aware that these store each coordinate
-as a single DOUBLE value rather than the three RATIONAL values the EXIF standard specifies, so other
-software may not read them, and the `gpsLatitude`/`gpsLongitude` getters read only the first value, which
-for camera files is the whole degrees without the minutes and seconds.
+`IfdDirectory` also has `setGpsLocation(latitude: ..., longitude: ...)`, which stores a signed location in this
+form, and the `gpsLatitude`, `gpsLongitude`, `gpsLatitudeRef` and `gpsLongitudeRef` properties. `gpsLatitude`
+and `gpsLongitude` convert to and from decimal degrees. They have no sign, so check the reference for the
+hemisphere:
+
+```dart
+final gps = image.exif.gpsIfd;
+gps.setGpsLocation(latitude: -37.775, longitude: 144.9631);
+print('${gps.gpsLatitude} ${gps.gpsLatitudeRef}'); // 37.775 S
+```
 
 To remove the location, for example before sharing a photo:
 
