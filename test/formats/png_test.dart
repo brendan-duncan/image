@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' show max;
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:image/image.dart';
@@ -735,6 +736,173 @@ void main() {
       for (var i = 0; i < 3; ++i) {
         testImageEquals(decoded.frames[i], anim.frames[i]);
       }
+    });
+
+    group('palettes', () {
+      void expectSameColors(Image image, Image expected,
+          {num tolerance = 0, String? reason}) {
+        final to = image.iterator..moveNext();
+        num worst = 0;
+        for (final p in expected) {
+          final q = to.current;
+          worst = max(worst, (q.aNormalized - p.aNormalized).abs());
+          // The color of a transparent pixel can't be seen.
+          if (p.a > 0) {
+            worst = [
+              worst,
+              (q.rNormalized - p.rNormalized).abs(),
+              (q.gNormalized - p.gNormalized).abs(),
+              (q.bNormalized - p.bNormalized).abs(),
+            ].reduce(max);
+          }
+          to.moveNext();
+        }
+        expect(worst, lessThanOrEqualTo(tolerance), reason: reason);
+      }
+
+      // Encodes [image] and decodes it as an animation and frame by frame,
+      // expecting the same colors and alpha. Returns the first frame.
+      Image roundTrip(Image image, {PngEncoder? encoder, num tolerance = 0}) {
+        final png = (encoder ?? PngEncoder()).encode(image);
+        final decoded = decodePng(png)!;
+        expect(decoded.numFrames, equals(image.numFrames));
+        for (var i = 0; i < image.numFrames; ++i) {
+          for (final d in [decoded.frames[i], decodePng(png, frame: i)!]) {
+            expectSameColors(d, image.frames[i],
+                tolerance: tolerance, reason: 'frame $i');
+          }
+        }
+        return decodePng(png, frame: 0)!;
+      }
+
+      // An image with all colors of [palette], which is filled with a part of a
+      // sequence of 1001 different colors.
+      Image paletteImage(Palette palette,
+          {int start = 0, Format format = Format.uint8}) {
+        final m = palette.maxChannelValue;
+        for (var i = 0; i < palette.numColors; ++i) {
+          final c = start + i;
+          palette.setRgba(i, m * (c % 7) / 6, m * (c % 11) / 10,
+              m * (c % 13) / 12, m * (c % 5) / 4);
+        }
+        final image =
+            Image(width: 40, height: 30, format: format, palette: palette);
+        for (final p in image) {
+          p.index = (p.y * 40 + p.x) % palette.numColors;
+        }
+        return image;
+      }
+
+      test('animated GIFs keep their colors and transparency', () {
+        for (final (name, hasPalette, hasAlpha) in [
+          ('animated.gif', true, true),
+          ('anim_palette.gif', false, false),
+          ('palette_remap.gif', false, false),
+        ]) {
+          final gif = File('test/_data/gif/$name').readAsBytesSync();
+          final decoded = roundTrip(decodeGif(gif)!);
+          expect(decoded.hasPalette, equals(hasPalette), reason: name);
+          expect(decoded.hasAlpha, equals(hasAlpha), reason: name);
+        }
+      });
+
+      test('frames with the same palette keep it', () {
+        for (final (format, numColors) in [
+          (Format.uint1, 2),
+          (Format.uint2, 4),
+          (Format.uint4, 16),
+          (Format.uint8, 256),
+        ]) {
+          Image frame() =>
+              paletteImage(PaletteUint8(numColors, 4), format: format);
+          final image = frame()..addFrame(frame());
+          final decoded = roundTrip(image);
+          expect(decoded.format, equals(format));
+          expect(decoded.toUint8List(), equals(image.toUint8List()));
+          expect(decoded.palette!.toUint8List(),
+              equals(image.palette!.toUint8List()));
+        }
+      });
+
+      test('frames with different palettes', () {
+        // 150 colors, 30 of them fully transparent.
+        final image = paletteImage(PaletteUint8(100, 4))
+          ..addFrame(paletteImage(PaletteUint8(150, 4)))
+          ..addFrame(paletteImage(PaletteUint8(100, 4), start: 50));
+        expect(roundTrip(image).palette!.numColors, equals(121));
+
+        // Too many colors for one palette.
+        final many = paletteImage(PaletteUint8(200, 4))
+          ..addFrame(paletteImage(PaletteUint8(200, 4), start: 200));
+        var decoded = roundTrip(many);
+        expect(decoded.hasPalette, isFalse);
+        expect(decoded.numChannels, equals(4));
+
+        // Only the colors that are used count, here 3 opaque ones per frame.
+        for (final p in many.frames.expand((frame) => frame)) {
+          p.index = p.x % 3 * 5 + 4;
+        }
+        decoded = roundTrip(many);
+        expect(decoded.palette!.numColors, equals(6));
+        expect(decoded.numChannels, equals(3));
+      });
+
+      test('frames of different kinds', () {
+        Image frame(int numChannels) =>
+            Image(width: 40, height: 30, numChannels: numChannels)
+              ..clear(ColorRgba8(50, 100, 150, 200));
+        Image indexed(Format format) =>
+            paletteImage(PaletteUint8(16, 4), format: format);
+
+        roundTrip(frame(3)..addFrame(frame(4)));
+        roundTrip(frame(4)..addFrame(indexed(Format.uint8)));
+        roundTrip(indexed(Format.uint8)..addFrame(frame(2)));
+        roundTrip(indexed(Format.uint4)..addFrame(indexed(Format.uint8)));
+      });
+
+      test('an encoder can be used again', () {
+        final encoder = PngEncoder();
+        for (final start in [0, 200]) {
+          final image = paletteImage(PaletteUint8(100, 3), start: start);
+          roundTrip(
+              Image.from(image)
+                ..addFrame(paletteImage(PaletteUint8(100, 3), start: 100)),
+              encoder: encoder);
+          roundTrip(image, encoder: encoder);
+        }
+      });
+
+      test('frames keep their metadata', () {
+        final image = paletteImage(PaletteUint8(100, 3))
+          ..frameDuration = 40
+          ..textData = {'Title': 'first'}
+          ..iccProfile = IccProfile(
+              'profile', IccProfileCompression.none, Uint8List.fromList([1, 2]))
+          ..exif.imageIfd['Artist'] = 'Jane'
+          ..addFrame(paletteImage(PaletteUint8(100, 3), start: 50)
+            ..frameDuration = 70);
+        final decoded = decodePng(encodePng(image))!;
+        expect(decoded.frames.map((f) => f.frameDuration), equals([40, 70]));
+        expect(decoded.textData, equals({'Title': 'first'}));
+        expect(decoded.iccProfile!.decompressed(), equals([1, 2]));
+        expect(decoded.exif.imageIfd['Artist'].toString(), equals('Jane'));
+      });
+
+      test('palettes that a PNG cannot store', () {
+        for (final (format, palette) in [
+          (Format.uint8, PaletteUint8(300, 4)),
+          (Format.uint16, PaletteUint8(1000, 3)),
+          (Format.uint16, PaletteUint8(200, 3)),
+          (Format.uint8, PaletteUint16(200, 3)),
+          (Format.uint4, PaletteFloat32(16, 4)),
+        ]) {
+          final image = paletteImage(palette, format: format);
+          final animation = Image.from(image)..addFrame(Image.from(image));
+          for (final i in [image, animation]) {
+            expect(roundTrip(i, tolerance: 1 / 255).hasPalette, isFalse);
+          }
+        }
+      });
     });
 
     group('invalid image data', () {

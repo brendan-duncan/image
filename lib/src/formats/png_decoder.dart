@@ -591,7 +591,10 @@ class PngDecoder extends Decoder {
       }
 
       if (firstImage == null || lastImage == null) {
-        firstImage = image.convert(numChannels: image.numChannels);
+        // The colors of a palette have 8 bits, also if its indexes have fewer.
+        firstImage = image.convert(
+            format: image.hasPalette ? Format.uint8 : null,
+            numChannels: image.numChannels);
         lastImage = firstImage
           // Convert to MS
           ..frameDuration = (frame.delay * 1000).toInt();

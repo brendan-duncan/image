@@ -9,10 +9,9 @@ import '../exif/exif_data.dart';
 import '../image/icc_profile.dart';
 import '../image/image.dart';
 import '../image/palette.dart';
+import '../image/palette_uint8.dart';
 import '../util/_frame_sizes.dart';
-import '../util/neural_quantizer.dart';
 import '../util/output_buffer.dart';
-import '../util/quantizer.dart';
 import '_check_encode.dart';
 import 'encoder.dart';
 import 'png/_png_deflate.dart' if (dart.library.io) 'png/_png_deflate_io.dart';
@@ -22,8 +21,6 @@ enum PngFilter { none, sub, up, average, paeth }
 
 /// Encode an image to the PNG format.
 class PngEncoder extends Encoder {
-  Quantizer? _globalQuantizer;
-
   PngEncoder(
       {this.filter = PngFilter.paeth,
       this.level,
@@ -40,13 +37,18 @@ class PngEncoder extends Encoder {
   /// dimensions and pixel formats across frames.
   void addFrame(Image image) {
     // PNG can't encode HDR formats, and can only encode formats with fewer
-    // than 8 bits if they have a palette. In the case of incompatible
-    // formats, convert them to uint8.
+    // than 8 bits if they have a palette. A palette can have up to 256 colors
+    // of 8 bits. In the case of incompatible formats, convert them to uint8.
+    final palette = image.palette;
     if ((image.isHdrFormat && image.format != Format.uint16) ||
         (image.bitsPerChannel < 8 &&
-            !image.hasPalette &&
-            image.numChannels > 1)) {
-      image = image.convert(format: Format.uint8);
+            palette == null &&
+            image.numChannels > 1) ||
+        (palette != null &&
+            (palette is! PaletteUint8 ||
+                palette.numColors > 256 ||
+                image.bitsPerChannel > 8))) {
+      image = image.convert(format: Format.uint8, noAnimation: true);
     }
 
     if (output == null) {
@@ -67,11 +69,7 @@ class PngEncoder extends Encoder {
       }
 
       if (image.hasPalette) {
-        if (_globalQuantizer != null) {
-          _writePalette(_globalQuantizer!.palette);
-        } else {
-          _writePalette(image.palette!);
-        }
+        _writePalette(image.palette!);
       }
 
       if (isAnimated) {
@@ -197,30 +195,110 @@ class PngEncoder extends Encoder {
     } else {
       start(image.frames.length);
       repeat = image.loopCount;
-
-      if (image.hasPalette) {
-        final q = NeuralQuantizer(image);
-        _globalQuantizer = q;
-        for (final frame in image.frames) {
-          if (frame != image) {
-            q.addImage(frame);
-          }
-        }
-      }
-
-      for (final frame in image.frames) {
-        if (_globalQuantizer != null) {
-          final newImage = _globalQuantizer!.getIndexImage(frame);
-          if (frame.hasExif) {
-            newImage.exif = frame.exif;
-          }
-          addFrame(newImage);
-        } else {
-          addFrame(frame);
-        }
-      }
+      _uniformFrames(image.frames).forEach(addFrame);
     }
     return finish()!;
+  }
+
+  // The frames of a PNG have the same format and share one palette. Frames with
+  // different palettes get a common one with the colors they use, or are
+  // converted to RGB or RGBA if it would need more than 256 colors.
+  static Iterable<Image> _uniformFrames(List<Image> frames) {
+    final first = frames.first;
+    if (frames.every((f) =>
+        f.format == first.format &&
+        f.numChannels == first.numChannels &&
+        _samePalette(f.palette, first.palette))) {
+      return frames;
+    }
+
+    final shared = _sharePalette(frames);
+    if (shared != null) {
+      return shared;
+    }
+
+    final hasAlpha =
+        frames.any((f) => f.hasAlpha && f.any((p) => p.aNormalized < 1));
+    return frames.map((f) => f.convert(
+        format: Format.uint8,
+        numChannels: hasAlpha ? 4 : 3,
+        noAnimation: true));
+  }
+
+  static bool _samePalette(Palette? a, Palette? b) {
+    if (a is! PaletteUint8 || b is! PaletteUint8) {
+      return a == null && b == null;
+    }
+    if (a.data.length != b.data.length) {
+      return false;
+    }
+    for (var i = 0; i < a.data.length; ++i) {
+      if (a.data[i] != b.data[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // Copies of [frames] with a common palette, or null if that's not possible.
+  static Iterable<Image>? _sharePalette(List<Image> frames) {
+    // The index of each color in the common palette, and the index there of
+    // each color of the frames' own palettes.
+    final colors = <int, int>{};
+    final tables = <List<int>>[];
+    for (final frame in frames) {
+      final palette = frame.palette;
+      if (palette is! PaletteUint8) {
+        return null;
+      }
+
+      final used = List.filled(1 << frame.bitsPerChannel, false);
+      for (final p in frame) {
+        used[p.index as int] = true;
+      }
+
+      int indexOf(int i) {
+        final a = palette.getAlpha(i) as int;
+        // All fully transparent colors look the same.
+        final color = a == 0
+            ? 0
+            : (a << 24) |
+                (palette.getRed(i) as int) << 16 |
+                (palette.getGreen(i) as int) << 8 |
+                (palette.getBlue(i) as int);
+        return colors.putIfAbsent(color, () => colors.length);
+      }
+
+      tables.add([
+        for (var i = 0; i < used.length; ++i) used[i] ? indexOf(i) : 0,
+      ]);
+      if (colors.length > 256) {
+        return null;
+      }
+    }
+
+    final hasAlpha = colors.keys.any((c) => c >> 24 != 255);
+    final palette = PaletteUint8(colors.length, hasAlpha ? 4 : 3);
+    colors.forEach((c, i) => palette.setRgba(
+        i, (c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff, c >> 24));
+
+    return Iterable.generate(frames.length, (i) {
+      final frame = frames[i];
+      final image = Image(
+          width: frame.width,
+          height: frame.height,
+          palette: palette,
+          exif: frame.hasExif ? frame.exif : null,
+          iccp: frame.iccProfile,
+          textData: frame.textData,
+          frameDuration: frame.frameDuration);
+      final to = image.iterator..moveNext();
+      for (final p in frame) {
+        to.current.index = tables[i][p.index as int];
+        to.moveNext();
+      }
+      return image;
+    });
   }
 
   void _writeHeader(Image image) {
