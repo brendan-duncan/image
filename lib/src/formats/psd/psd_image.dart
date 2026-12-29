@@ -547,14 +547,39 @@ class PsdImage implements DecodeInfo {
       }
     }
 
+    // The alpha channel comes after the color channels.
+    final alphaPlane = switch (colorMode) {
+      PsdColorMode.grayscale => 1,
+      PsdColorMode.cmyk => 4,
+      _ => 3,
+    };
+
     mergeImageChannels = [];
     for (var i = 0; i < channels; ++i) {
-      mergeImageChannels.add(PsdChannel.read(_imageData!, i == 3 ? -1 : i,
-          width, height, depth, compression, lineLengths, i));
+      mergeImageChannels.add(PsdChannel.read(
+          _imageData!,
+          i == alphaPlane ? PsdChannel.alpha : i,
+          width,
+          height,
+          depth,
+          compression,
+          lineLengths,
+          i));
     }
 
-    mergedImage = createImageFromChannels(
-        colorMode, depth, width, height, mergeImageChannels);
+    // Any channels after the alpha aren't part of the image.
+    final merged = mergedImage = createImageFromChannels(colorMode, depth,
+        width, height, mergeImageChannels.take(alphaPlane + 1).toList());
+
+    if (colorMode == PsdColorMode.grayscale && channels > alphaPlane) {
+      // Like RGB, the merged image is blended against white. The layers aren't,
+      // so this can't be done in createImageFromChannels.
+      for (final p in merged) {
+        if (p.a != 0) {
+          p.r = ((p.r + p.a - 255) * 255 / p.a).clamp(0, 255);
+        }
+      }
+    }
   }
 
   static int _ch(List<int>? data, int si, int ns) => data == null
@@ -581,7 +606,7 @@ class PsdImage implements DecodeInfo {
             : -1;
 
     final output =
-        Image(width: width, height: height, numChannels: numChannels);
+        Image(width: width, height: height, numChannels: min(numChannels, 4));
 
     if (ns == -1) {
       throw ImageException('PSD: unsupported bit depth: $bitDepth');
@@ -640,7 +665,7 @@ class PsdImage implements DecodeInfo {
           final c = _ch(channel0!.data, si, ns);
           final m = _ch(channel1!.data, si, ns);
           final y = _ch(channel2!.data, si, ns);
-          final k = _ch(channels[numChannels == 4 ? -1 : 3]!.data, si, ns);
+          final k = _ch(channels[PsdChannel.black]!.data, si, ns);
           final alpha = numChannels >= 5 ? _ch(channel_1!.data, si, ns) : 255;
           cmykToRgb(255 - c, 255 - m, 255 - y, 255 - k, rgb);
           p

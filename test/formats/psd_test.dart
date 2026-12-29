@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:image/image.dart';
 import 'package:test/test.dart';
@@ -20,6 +21,21 @@ const _expectedSize = <String, List<int>>{
   'rle_crash.psd': [619, 568],
   'Unsupported compression.psd': [1280, 1680],
 };
+
+// A 2x1 uncompressed PSD with no layers, where both pixels have the same
+// [samples], one byte for each channel.
+Uint8List _flatPsd(int colorMode, List<int> samples) => Uint8List.fromList([
+      ...'8BPS'.codeUnits,
+      ...[0, 1, 0, 0, 0, 0, 0, 0],
+      ...[0, samples.length],
+      ...[0, 0, 0, 1, 0, 0, 0, 2],
+      ...[0, 8, 0, colorMode],
+      ...[0, 0, 0, 0], // color mode data
+      ...[0, 0, 0, 0], // image resources
+      ...[0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0], // layers and masks
+      ...[0, 0], // no compression
+      for (final sample in samples) ...[sample, sample],
+    ]);
 
 void main() {
   group('Format', () {
@@ -62,6 +78,29 @@ void main() {
           }
         });
       }
+
+      test('grayscale with alpha', () {
+        // 100 at half alpha, blended against white.
+        final image = decodePsd(_flatPsd(1, [177, 128]))!;
+        expect(image.getPixel(0, 0), equals([99, 128]));
+      });
+
+      test('grayscale with alpha and an extra channel', () {
+        final image = decodePsd(_flatPsd(1, [177, 128, 50]))!;
+        expect(image.getPixel(0, 0), equals([99, 128]));
+      });
+
+      // CMYK samples are inverted, 255 is no ink.
+      test('CMYK', () {
+        final image = decodePsd(_flatPsd(4, [255, 0, 0, 255]))!;
+        expect(image.getPixel(0, 0), equals([255, 0, 0, 255]));
+      });
+
+      test('CMYK with alpha', () {
+        final image = decodePsd(_flatPsd(4, [255, 0, 0, 255, 128]))!;
+        expect(image.numChannels, equals(4));
+        expect(image.getPixel(0, 0), equals([255, 0, 0, 128]));
+      });
     });
   });
 }
