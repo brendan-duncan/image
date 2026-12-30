@@ -8,6 +8,27 @@ import '../_test_util.dart';
 void main() {
   group('Format', () {
     group('gif', () {
+      for (final quantizerType in QuantizerType.values) {
+        test('transparent pixels of an RGBA image (${quantizerType.name})', () {
+          // Two frames: the transparency is kept in all of them.
+          final image = Image(width: 40, height: 40, numChannels: 4);
+          for (final p in image) {
+            p.setRgba(p.x * 6, p.y * 6, p.x * p.y % 256, p.x < 10 ? 0 : 255);
+          }
+          image.addFrame(Image.from(image, noAnimation: true));
+
+          final gif = GifEncoder(quantizerType: quantizerType).encode(image);
+          final decoded = decodeGif(gif)!;
+
+          expect(decoded.numFrames, equals(2));
+          for (final frame in decoded.frames) {
+            for (final p in frame) {
+              expect(p.a == 0, equals(p.x < 10), reason: '${p.x},${p.y}');
+            }
+          }
+        });
+      }
+
       test('encode non-uint8 images', () {
         for (final format in [Format.uint16, Format.float32]) {
           for (final numChannels in [1, 3, 4]) {
