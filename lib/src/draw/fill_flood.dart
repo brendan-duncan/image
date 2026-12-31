@@ -5,6 +5,7 @@ import '../color/channel.dart';
 import '../color/color.dart';
 import '../image/image.dart';
 import '../image/pixel.dart';
+import '../util/_fill_color.dart';
 import '../util/color_util.dart';
 import '../util/math_util.dart';
 
@@ -26,10 +27,12 @@ Image fillFlood(Image src,
     bool compareAlpha = false,
     Image? mask,
     Channel maskChannel = Channel.luminance}) {
-  if (color.a == 0 || !src.isBoundsSafe(x, y)) {
+  // The alpha of a 3 channel color is 0 in most formats, but it is opaque.
+  if ((color.length != 3 && color.a == 0) || !src.isBoundsSafe(x, y)) {
     return src;
   }
 
+  color = fillColor(src, color);
   final visited = Uint8List(src.width * src.height);
   final matches = _matcher(src, x, y, threshold, compareAlpha);
 
