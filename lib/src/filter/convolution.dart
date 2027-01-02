@@ -41,6 +41,8 @@ Image convolution(Image src,
     }
     return src;
   }
+  // Float images aren't limited to their max of 1, so keep the wider bound.
+  final limit = src.formatType == FormatType.float ? 255 : src.maxChannelValue;
   final tmp = Image.from(src);
   for (final frame in src.frames) {
     final tmpFrame = tmp.frames[frame.frameIndex];
@@ -59,9 +61,9 @@ Image convolution(Image src,
         }
       }
 
-      r = ((r / div) + offset).clamp(0, 255);
-      g = ((g / div) + offset).clamp(0, 255);
-      b = ((b / div) + offset).clamp(0, 255);
+      r = ((r / div) + offset).clamp(0, limit);
+      g = ((g / div) + offset).clamp(0, limit);
+      b = ((b / div) + offset).clamp(0, limit);
 
       final p = frame.getPixel(c.x, c.y);
 

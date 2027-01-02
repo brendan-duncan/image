@@ -1,3 +1,16 @@
+# 4.15.2
+
+* `gpsLatitude`, `gpsLongitude` and `setGpsLocation` read and write EXIF coordinates as degrees, minutes and seconds.
+* `encodePng` keeps the colors and transparency of palette animations; frames needing over 256 colors are written as RGB or RGBA.
+* Pixel channel setters clamp to the range of 16 and 32 bit formats, fixing `colorOffset`, `sepia`, `bleachBypass`, `dotScreen` and `colorHalftone`.
+* Fix `fillRect`, `fillFlood` and masked `fill` drawing the wrong color on images that aren't in the format of the color.
+* Fix `convolution`, `smooth` and `emboss` darkening or washing out images that aren't 8 bits per channel.
+* Fix `encodeGif` losing the transparent pixels of RGBA images.
+* Fix `encodeTiff` losing the transparency of 8 bit palette images.
+* Fix decoding WebP images with packed alpha and a predictor.
+* Fix decoding grayscale TGA images and 16-bit TGA palettes.
+* Fix decoding grayscale and CMYK PSD images with alpha.
+
 # 4.15.1
 
 * Require archive 4.8.3, which limits the memory and time a crafted font zip can use.
@@ -22,7 +35,6 @@
 * Fix `billboard`, `dotScreen`, `stretchDistortion`, `vignette` and `copyRectify` failing on images one pixel wide or tall.
 * Fix `histogramEqualization` and `histogramStretch` running out of memory on 32-bit images and crashing on negative values.
 * Fix filters and transforms losing the colors of 1, 2 and 4 bit palette images; the result has 8 bits per channel.
-* Fix `encodeTiff` losing the transparency of 8 bit palette images.
 * Fix `Pixel.getChannel` returning 0 for the green, blue and alpha of 1, 2 and 4 bit palette images, which affected masks.
 * Fix `encodeGif` and `NeuralQuantizer` giving wrong colors for small images.
 * Fix `encodeTiff` writing palette indices or wrong colors for 1 and 2 channel palette images.
