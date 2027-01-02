@@ -6,7 +6,7 @@
 * Fix `fillRect`, `fillFlood` and masked `fill` drawing the wrong color on images that aren't in the format of the color.
 * Fix `convolution`, `smooth` and `emboss` darkening or washing out images that aren't 8 bits per channel.
 * Fix `encodeGif` losing the transparent pixels of RGBA images.
-* Fix `encodeTiff` losing the transparency of 8 bit palette images.
+* `encodeTiff` keeps the transparency of 8 bit palette images; a 4 channel palette set with `setRgb` alone has alpha 0, so is written as transparent.
 * Fix decoding WebP images with packed alpha and a predictor.
 * Fix decoding grayscale TGA images and 16-bit TGA palettes.
 * Fix decoding grayscale and CMYK PSD images with alpha.
