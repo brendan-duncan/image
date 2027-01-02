@@ -155,7 +155,7 @@ await img.encodeImageFile('anim.gif', anim);
 | Format | Frame durations | Loop count | Notes |
 |---|---|---|---|
 | GIF | Stored in 1/100 s, so rounded down to a multiple of 10 ms. | `loopCount` | Each frame keeps its palette or is quantized to at most 256 colors. |
-| PNG (APNG) | Milliseconds. | `loopCount` | Palette animations are given one palette shared by all frames. |
+| PNG (APNG) | Milliseconds. | `loopCount` | Palette frames share one palette, or are written as RGB or RGBA if they use more than 256 colors in all. |
 | WebP | Milliseconds. | `loopCount` | Every frame must fit within the first frame's size. |
 
 The encoders write every frame as a full image, not as a change from the previous frame, so files can be

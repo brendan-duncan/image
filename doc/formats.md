@@ -273,6 +273,9 @@ as gray, gray + alpha or RGB, and 4 channels as RGBA. 16-bit images are written 
 `image.textData` (tEXt chunks),
 and `image.exif` (eXIf). An animation's EXIF data is that of its first frame.
 
+A PNG has one palette of up to 256 8-bit colors for all of its frames. Palette images that need more are
+written as RGB or RGBA.
+
 ```dart
 final image = img.decodePng(bytes)!;
 
