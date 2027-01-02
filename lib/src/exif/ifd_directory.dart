@@ -338,14 +338,11 @@ class IfdDirectory {
   }
 
   bool get hasGPSLatitude => data.containsKey(0x0002);
-  double? get gpsLatitude => data[0x0002]?.toDouble();
-  set gpsLatitude(double? value) {
-    if (value == null) {
-      data.remove(0x0002);
-    } else {
-      data[0x0002] = IfdValueDouble(value);
-    }
-  }
+
+  /// The latitude in decimal degrees. It has no sign, [gpsLatitudeRef] is the
+  /// hemisphere. Use [setGpsLocation] to store a signed location.
+  double? get gpsLatitude => _getCoordinate(0x0002);
+  set gpsLatitude(double? value) => _setCoordinate(0x0002, value);
 
   bool get hasGPSLongitudeRef => data.containsKey(0x0003);
   String? get gpsLongitudeRef => data[0x0003]?.toString();
@@ -358,12 +355,44 @@ class IfdDirectory {
   }
 
   bool get hasGPSLongitude => data.containsKey(0x0004);
-  double? get gpsLongitude => data[0x0004]?.toDouble();
-  set gpsLongitude(double? value) {
+
+  /// The longitude in decimal degrees. It has no sign, [gpsLongitudeRef] is the
+  /// hemisphere. Use [setGpsLocation] to store a signed location.
+  double? get gpsLongitude => _getCoordinate(0x0004);
+  set gpsLongitude(double? value) => _setCoordinate(0x0004, value);
+
+  /// Reads a coordinate stored as degrees, minutes and seconds. A single value
+  /// is in degrees.
+  double? _getCoordinate(int tag) {
+    final value = data[tag];
     if (value == null) {
-      data.remove(0x0004);
+      return null;
+    }
+    var degrees = value.toDouble();
+    if (value.length > 1) {
+      degrees += value.toDouble(1) / 60;
+    }
+    if (value.length > 2) {
+      degrees += value.toDouble(2) / 3600;
+    }
+    return degrees;
+  }
+
+  void _setCoordinate(int tag, double? value) {
+    if (value == null) {
+      data.remove(tag);
+    } else if (value >= 0 && value <= 180) {
+      // EXIF wants three rationals: degrees, minutes and seconds.
+      const second = 10000000;
+      final units = (value * 3600 * second).round();
+      data[tag] = IfdValueRational.list([
+        Rational(units ~/ (3600 * second), 1),
+        Rational(units ~/ (60 * second) % 60, 1),
+        Rational(units % (60 * second), second),
+      ]);
     } else {
-      data[0x0004] = IfdValueDouble(value);
+      // A rational has no sign, so keep the value as it is.
+      data[tag] = IfdValueDouble(value);
     }
   }
 
