@@ -1,6 +1,7 @@
 import '../color/channel.dart';
 import '../color/color.dart';
 import '../image/image.dart';
+import '../util/_fill_color.dart';
 import '../util/math_util.dart';
 
 /// Replaces pixels with [color], including its alpha.
@@ -15,6 +16,7 @@ Image fill(Image image,
     return image..clear(color);
   }
 
+  color = fillColor(image, color);
   for (final p in image) {
     final maskValue = mask.getPixel(p.x, p.y).getChannelNormalized(maskChannel);
     p
