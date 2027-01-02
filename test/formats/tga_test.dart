@@ -102,6 +102,81 @@ void main() {
       }
     });
 
+    test('decodes 16-bit palettes', () {
+      const colors = [
+        [248, 0, 0],
+        [0, 248, 0],
+        [0, 0, 248],
+        [248, 128, 8],
+      ];
+      for (final isRle in [false, true]) {
+        final header = Uint8List(18)
+          ..[1] = 1
+          ..[2] = isRle ? 9 : 1
+          ..[5] = colors.length
+          ..[7] = 16
+          ..[12] = 4
+          ..[14] = 1
+          ..[16] = 8;
+        final image = decodeTga(Uint8List.fromList([
+          ...header,
+          ...[0x00, 0x7c], // red
+          ...[0xe0, 0x03], // green
+          ...[0x1f, 0x00], // blue
+          ...[0x01, 0x7e], // orange
+          if (isRle) 0x03, // 4 literal pixels
+          ...[3, 2, 1, 0],
+        ]))!;
+        for (final p in image) {
+          expect([p.r, p.g, p.b, p.a], [...colors[3 - p.x], 255],
+              reason: 'isRle=$isRle x=${p.x}');
+        }
+      }
+    });
+
+    test('decodes grayscale and grayscale+alpha', () {
+      // The gray and alpha of the pixels, from the bottom row to the top row.
+      const pixels = [
+        [10, 0],
+        [20, 60],
+        [20, 60],
+        [20, 60],
+        [250, 255],
+        [0, 128],
+      ];
+      for (final hasAlpha in [false, true]) {
+        List<int> data(int i) => pixels[i].sublist(0, hasAlpha ? 2 : 1);
+        for (final isRle in [false, true]) {
+          final header = Uint8List(18)
+            ..[2] = isRle ? 11 : 3
+            ..[12] = 3
+            ..[14] = 2
+            ..[16] = hasAlpha ? 16 : 8
+            ..[17] = hasAlpha ? 8 : 0;
+          final image = decodeImage(Uint8List.fromList([
+            ...header,
+            if (isRle) ...[
+              0x00, // 1 literal pixel
+              ...data(0),
+              0x82, // 3 equal pixels, over the end of the row
+              ...data(1),
+              0x01, // 2 literal pixels
+              ...data(4),
+              ...data(5),
+            ] else
+              for (var i = 0; i < pixels.length; ++i) ...data(i),
+          ]))!;
+          final reason = 'hasAlpha=$hasAlpha isRle=$isRle';
+          expect(image.numChannels, hasAlpha ? 2 : 1, reason: reason);
+          for (final p in image) {
+            final [l, a] = pixels[(1 - p.y) * 3 + p.x];
+            expect([p.luminance, p.a], [l, hasAlpha ? a : 255],
+                reason: '$reason x=${p.x} y=${p.y}');
+          }
+        }
+      }
+    });
+
     test('grayscale and grayscale+alpha round trip', () {
       for (final nc in [1, 2]) {
         final img = Image(width: 4, height: 2, numChannels: nc);
