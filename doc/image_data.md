@@ -368,8 +368,8 @@ image.clear(ColorRgb8(255, 255, 255)); // Set every pixel. With no color, sets a
 Values are stored in the image's channel type, and channels the image doesn't have are ignored. The `uint1`,
 `uint2` and `uint4` formats clamp values to their range. Other integer formats don't clamp in these `Image`
 methods (out-of-range values wrap around, so 256 becomes 0 in a `uint8` image); only the [Pixel](#the-pixel-class)
-channel setters (`pixel.r = ...`, `pixel[i] = ...`) of `uint8` images clamp. Keep values within the range of the
-format. Float formats store any value.
+channel setters (`pixel.r = ...`, `pixel[i] = ...`) clamp. Keep values within the range of the format. Float
+formats store any value.
 
 ### The Pixel class
 

@@ -114,7 +114,7 @@ class PixelUint32 extends Iterable<num> implements Pixel {
   @override
   void operator []=(int i, num value) {
     if (i < numChannels) {
-      data[_index + i] = value.toInt();
+      data[_index + i] = value.clamp(0, 4294967295).toInt();
     }
   }
 
@@ -129,7 +129,7 @@ class PixelUint32 extends Iterable<num> implements Pixel {
   @override
   set r(num r) {
     if (numChannels > 0) {
-      data[_index] = r.toInt();
+      data[_index] = r.clamp(0, 4294967295).toInt();
     }
   }
 
@@ -144,7 +144,7 @@ class PixelUint32 extends Iterable<num> implements Pixel {
   set g(num g) {
     // A 2 channel image is grayscale+alpha, and only r sets the gray.
     if (image.numChannels > 2) {
-      data[_index + 1] = g.toInt();
+      data[_index + 1] = g.clamp(0, 4294967295).toInt();
     }
   }
 
@@ -158,7 +158,7 @@ class PixelUint32 extends Iterable<num> implements Pixel {
   @override
   set b(num b) {
     if (image.numChannels > 2) {
-      data[_index + 2] = b.toInt();
+      data[_index + 2] = b.clamp(0, 4294967295).toInt();
     }
   }
 
@@ -172,9 +172,9 @@ class PixelUint32 extends Iterable<num> implements Pixel {
   @override
   set a(num a) {
     if (image.numChannels == 2) {
-      data[_index + 1] = a.toInt();
+      data[_index + 1] = a.clamp(0, 4294967295).toInt();
     } else if (image.numChannels > 3) {
-      data[_index + 3] = a.toInt();
+      data[_index + 3] = a.clamp(0, 4294967295).toInt();
     }
   }
 
