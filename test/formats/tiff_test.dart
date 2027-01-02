@@ -18,6 +18,20 @@ void main() {
         expect([for (final p in decoded) p.r], [10, 250]);
       });
 
+      test('keeps the alpha of an 8 bit palette', () {
+        final image =
+            Image(width: 2, height: 1, numChannels: 4, withPalette: true);
+        image.palette!
+          ..setRgba(0, 10, 20, 30, 0)
+          ..setRgba(1, 40, 50, 60, 128);
+        image.getPixel(1, 0).index = 1;
+
+        final decoded = decodeTiff(encodeTiff(image))!;
+
+        expect(decoded.getPixel(0, 0), equals([10, 20, 30, 0]));
+        expect(decoded.getPixel(1, 0), equals([40, 50, 60, 128]));
+      });
+
       test('encodes a gray and alpha palette as its colors', () {
         for (final format in [Format.uint1, Format.uint4, Format.uint8]) {
           final image = Image(
@@ -87,7 +101,7 @@ void main() {
           withPalette: true,
         );
         for (var i = 0; i < 256; ++i) {
-          i3p.palette!.setRgb(i, i, i, i);
+          i3p.palette!.setRgba(i, i, i, i, 255);
         }
         for (final p in i3p) {
           p.index = p.x;
