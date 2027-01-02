@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../color/format.dart';
 import '../filter/dither_image.dart';
 import '../image/image.dart';
+import '../image/palette_uint8.dart';
 import '../util/binary_quantizer.dart';
 import '../util/image_exception.dart';
 import '../util/neural_quantizer.dart';
@@ -69,25 +70,7 @@ class GifEncoder extends Encoder {
     if (output == null) {
       output = OutputBuffer();
 
-      if (!image.hasPalette) {
-        if (quantizerType == QuantizerType.neural) {
-          _lastColorMap = NeuralQuantizer(image,
-              numberOfColors: numColors, samplingFactor: samplingFactor);
-        } else if (quantizerType == QuantizerType.octree) {
-          _lastColorMap = OctreeQuantizer(image, numberOfColors: numColors);
-        } else {
-          _lastColorMap = BinaryQuantizer();
-        }
-
-        _lastImage = ditherImage(image,
-            quantizer: _lastColorMap!,
-            kernel: dither,
-            scanOrder: _scanOrder,
-            strength: ditherStrength);
-      } else {
-        _lastImage = image;
-      }
-
+      _lastImage = image.hasPalette ? image : _toIndexed(image);
       _lastImageDuration = duration;
       _width = image.width;
       _height = image.height;
@@ -104,26 +87,53 @@ class GifEncoder extends Encoder {
     _addImage(_lastImage!, _width, _height);
     _encodedFrames++;
 
-    if (!image.hasPalette) {
-      if (quantizerType == QuantizerType.neural) {
-        _lastColorMap = NeuralQuantizer(image,
-            numberOfColors: numColors, samplingFactor: samplingFactor);
-      } else if (quantizerType == QuantizerType.octree) {
-        _lastColorMap = OctreeQuantizer(image, numberOfColors: numColors);
-      } else {
-        _lastColorMap = BinaryQuantizer();
-      }
+    _lastImage = image.hasPalette ? image : _toIndexed(image);
+    _lastImageDuration = duration;
+  }
 
-      _lastImage = ditherImage(image,
-          quantizer: _lastColorMap!,
-          kernel: dither,
-          scanOrder: _scanOrder,
-          strength: ditherStrength);
+  /// Reduces an 8-bit RGB or RGBA [image] to a palette image. GIF has no
+  /// partial transparency: fully transparent pixels get a palette entry of
+  /// their own, and the other ones are written as opaque.
+  Image _toIndexed(Image image) {
+    final transparent = image.numChannels == 4 && image.any((p) => p.a == 0);
+    // Leave room in the 256 color table for the transparent entry.
+    final colors = transparent ? min(numColors, 255) : numColors;
+
+    final Quantizer quantizer;
+    if (quantizerType == QuantizerType.neural) {
+      quantizer = NeuralQuantizer(image,
+          numberOfColors: colors, samplingFactor: samplingFactor);
+    } else if (quantizerType == QuantizerType.octree) {
+      quantizer = OctreeQuantizer(image, numberOfColors: colors);
     } else {
-      _lastImage = image;
+      quantizer = BinaryQuantizer();
     }
 
-    _lastImageDuration = duration;
+    final indexed = ditherImage(image,
+        quantizer: quantizer,
+        kernel: dither,
+        scanOrder: _scanOrder,
+        strength: ditherStrength);
+    if (!transparent) {
+      return indexed;
+    }
+
+    final opaque = indexed.palette!;
+    // The neural quantizer always has 256 entries, but it only uses the first
+    // `colors` of them.
+    final clear = min(opaque.numColors, 255);
+    final palette = PaletteUint8(clear + 1, 4);
+    for (var i = 0; i < clear; ++i) {
+      palette.setRgba(
+          i, opaque.getRed(i), opaque.getGreen(i), opaque.getBlue(i), 255);
+    }
+    final result =
+        Image(width: image.width, height: image.height, palette: palette);
+    for (final p in image) {
+      result.setPixelIndex(
+          p.x, p.y, p.a == 0 ? clear : indexed.getPixel(p.x, p.y).index);
+    }
+    return result;
   }
 
   /// Encode the images that were added with [addFrame].
@@ -150,7 +160,6 @@ class GifEncoder extends Encoder {
     output!.writeByte(_terminateRecordType);
 
     _lastImage = null;
-    _lastColorMap = null;
     _encodedFrames = 0;
 
     bytes = output!.getBytes();
@@ -458,7 +467,6 @@ class GifEncoder extends Encoder {
 
   Image? _lastImage;
   int? _lastImageDuration;
-  Quantizer? _lastColorMap;
   late int _width;
   late int _height;
   int _encodedFrames;
